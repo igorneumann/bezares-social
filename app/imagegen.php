@@ -9,7 +9,7 @@ class ImageGen
     const MAX_SECONDS = 600; // con una imagen para cada red se generan dos (horizontal y vertical)
 
     /** Formato recomendado de cada red: [de qué imagen se recorta, ancho / alto]. */
-    const FORMATS = array('linkedin' => array('wide', 1.91), 'x' => array('wide', 1.7778), 'facebook' => array('tall', 0.8), 'instagram' => array('tall', 0.8));
+    const FORMATS = array('linkedin' => array('wide', 1.91), 'x' => array('wide', 1.7778), 'facebook' => array('tall', 0.8, 'fit'), 'instagram' => array('tall', 0.8, 'fit')); // 'fit': sin recortar
 
     private static function key($id)
     {
@@ -41,7 +41,7 @@ class ImageGen
                 $src = self::pair($title, $source, $post);
                 $job['urls'] = array();
                 foreach (self::FORMATS as $net => $fmt) {
-                    $job['urls'][$net] = self::save(self::crop($src[$fmt[0]], $fmt[1]));
+                    $job['urls'][$net] = self::save(isset($fmt[2]) ? self::fit($src[$fmt[0]], $fmt[1]) : self::crop($src[$fmt[0]], $fmt[1]));
                 }
             } else {
                 $job['url'] = self::save(self::create($title, $source, $post));
@@ -120,8 +120,38 @@ class ImageGen
     {
         return array(
             'wide' => self::create($title, $source, $post, '1536x1024', ' Después se recortará solo arriba y abajo hasta dejarla en 1,91:1 (se pierde hasta un 11% de la altura por cada lado): no pongas nada importante, ni el logo, en esas franjas.'),
-            'tall' => self::create($title, $source, $post, '1024x1536', ' Después se recortará solo arriba y abajo hasta dejarla en 4:5 (se pierde un 9% de la altura por cada lado): no pongas nada importante, ni el logo, en esas franjas.'),
+            'tall' => self::create($title, $source, $post, '1024x1536', ''), // no se recorta: se amplía a 4:5 a los lados (fit)
         );
+    }
+
+    /**
+     * Lleva una imagen (JPG) a la proporción dada SIN recortarla: entera en el centro y, en lo que falta, la misma
+     * imagen ampliada y difuminada (como hacen las redes). Así el logo no se corta nunca.
+     */
+    public static function fit($data, $ratio)
+    {
+        $im = $data !== false ? @imagecreatefromstring($data) : false;
+        if (!$im) {
+            throw new AppError('OpenAI ha devuelto una imagen no válida. Vuelve a intentarlo.');
+        }
+        $w = imagesx($im);
+        $h = imagesy($im);
+        $cw = max($w, (int) round($h * $ratio)); // el lienzo: crece a lo ancho o a lo alto, nunca encoge
+        $ch = max($h, (int) round($cw / $ratio));
+        $out = imagecreatetruecolor($cw, $ch);
+        // fondo: la imagen cubriendo el lienzo, muy difuminada (se reduce, se difumina y se vuelve a ampliar)
+        $k = max($cw / $w, $ch / $h);
+        $small = imagecreatetruecolor(max(1, (int) ($cw / 16)), max(1, (int) ($ch / 16)));
+        imagecopyresampled($small, $im, 0, 0, (int) (($w - $cw / $k) / 2), (int) (($h - $ch / $k) / 2), imagesx($small), imagesy($small), (int) ($cw / $k), (int) ($ch / $k));
+        for ($i = 0; $i < 4; $i++) {
+            imagefilter($small, IMG_FILTER_GAUSSIAN_BLUR);
+        }
+        imagecopyresampled($out, $small, 0, 0, 0, 0, $cw, $ch, imagesx($small), imagesy($small));
+        imagefilter($out, IMG_FILTER_BRIGHTNESS, -12);
+        imagecopy($out, $im, (int) (($cw - $w) / 2), (int) (($ch - $h) / 2), 0, 0, $w, $h); // la imagen, entera
+        ob_start();
+        imagejpeg($out, null, 90);
+        return (string) ob_get_clean();
     }
 
     /** Recorta una imagen (JPG) al centro con la proporción ancho / alto dada. */
