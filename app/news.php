@@ -110,6 +110,9 @@ class News
     public static function from_url($url)
     {
         $r = Http::fetch_public($url, 4 * 1048576, 'text/html,application/xhtml+xml');
+        if (in_array((int) $r['status'], array(401, 403, 429, 503), true)) {
+            throw new AppError('Esa web no deja leer sus páginas desde fuera (HTTP ' . (int) $r['status'] . '). Copia el texto de la página y pégalo aquí.');
+        }
         if ($r['status'] !== 200) {
             throw new AppError('No se pudo abrir la noticia (HTTP ' . $r['status'] . '): ' . $url);
         }
@@ -230,17 +233,33 @@ class News
         $image = $meta('og:image');
 
         $text = '';
+        // Datos del artículo dentro de la página (schema.org en JSON-LD): periódicos, blogs, tiendas… traen el texto entero
+        if (preg_match_all('#<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>#is', $html, $ld)) {
+            foreach ($ld[1] as $json) {
+                $found = self::ld_article(json_decode(html_entity_decode(trim($json), ENT_QUOTES, 'UTF-8'), true));
+                if ($found) {
+                    if ($found['title'] !== '' && $meta('og:title') === '') { // el titular del artículo, mejor que el <title> de la página
+                        $title = $found['title'];
+                    }
+                    $image = $image !== '' ? $image : $found['image'];
+                    if (mb_strlen($found['text']) > 200) {
+                        $text = self::to_text($found['text']);
+                    }
+                    break;
+                }
+            }
+        }
         $prev = libxml_use_internal_errors(true);
         $doc = new DOMDocument();
-        if ($doc->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR)) {
+        if ($text === '' && $doc->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR)) {
             $xp = new DOMXPath($doc);
             foreach ($xp->query('//script|//style|//noscript|//nav|//header|//footer|//aside|//form') as $n) {
                 $n->parentNode->removeChild($n);
             }
-            $queries = array(
-                "//*[contains(concat(' ', normalize-space(@class), ' '), ' entry-content ')]",
-                "//*[contains(concat(' ', normalize-space(@class), ' '), ' post-content ')]",
-                '//article', '//main',
+            $cls = function ($c) { return "//*[contains(concat(' ', normalize-space(@class), ' '), ' $c ')]"; };
+            $queries = array( // de lo más concreto (WordPress, periódicos, blogs) a lo más general
+                "//*[@itemprop='articleBody']", $cls('entry-content'), $cls('post-content'), $cls('article-body'), $cls('article__body'), $cls('article-content'),
+                $cls('story-body'), $cls('post-body'), $cls('blog-post'), $cls('content-body'), '//article', '//main', "//*[@id='content']", $cls('content'),
             );
             foreach ($queries as $q) {
                 $nodes = $xp->query($q);
@@ -268,9 +287,33 @@ class News
             $text = $meta('og:description') ?: $meta('description');
         }
         if ($text === '' && $title === '') {
-            throw new AppError('No se encontró el texto de la noticia en ' . $url . '. Pega el texto directamente.');
+            throw new AppError('No se encontró el texto de la página en ' . $url . '. Copia el texto de la página y pégalo aquí.');
         }
         return array('url' => $url, 'title' => $title, 'text' => $text, 'image' => $image !== '' ? Http::absolute($image, $url) : '');
+    }
+
+    /** Busca un artículo (Article, NewsArticle, BlogPosting…) en los datos JSON-LD de una página: [title, text, image] o null. */
+    private static function ld_article($d, $depth = 0)
+    {
+        if (!is_array($d) || $depth > 5) {
+            return null;
+        }
+        if (isset($d['articleBody']) || (isset($d['@type']) && preg_match('/Article|BlogPosting|Report/i', is_array($d['@type']) ? implode(' ', $d['@type']) : (string) $d['@type']))) {
+            $img = $d['image'] ?? '';
+            if (is_array($img)) {
+                $img = isset($img['url']) ? $img['url'] : (is_string($img[0] ?? null) ? $img[0] : ($img[0]['url'] ?? ''));
+            }
+            $text = (string) (is_string($d['articleBody'] ?? null) ? $d['articleBody'] : ($d['description'] ?? ''));
+            if ($text !== '' || isset($d['headline'])) {
+                return array('title' => trim((string) ($d['headline'] ?? $d['name'] ?? '')), 'text' => $text, 'image' => is_string($img) ? $img : '');
+            }
+        }
+        foreach ($d as $v) { // dentro de @graph, listas…
+            if (is_array($v) && ($r = self::ld_article($v, $depth + 1))) {
+                return $r;
+            }
+        }
+        return null;
     }
 
     /** HTML → texto plano con párrafos. */
