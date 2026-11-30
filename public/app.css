@@ -239,6 +239,52 @@ table.mini td{padding:6px 8px;font-size:13px;vertical-align:top}
 .lip-sp{flex:1}
 .lip-actions{display:flex;justify-content:space-around;padding:4px 8px}
 .lip-actions span{flex:1;text-align:center;padding:10px 4px;font-weight:600;font-size:13px;color:rgba(0,0,0,.6);border-radius:4px;white-space:nowrap}
+/* Vista previa con el estilo de cada red (app.js cambia la clase: lip-linkedin, lip-facebook, lip-instagram, lip-x) */
+.lip-handle[hidden],#lip-sub[hidden],#lip-time[hidden],#lip-follow[hidden],#lip-stats[hidden]{display:none}
+/* Facebook */
+.lip-facebook{font-family:"Segoe UI",Helvetica,Arial,sans-serif;color:#050505}
+.lip-facebook .lip-avatar{border-radius:50%;width:40px;height:40px;padding:4px}
+.lip-facebook .lip-who b{font-size:15px}
+.lip-facebook .lip-text .tag,.lip-facebook .lip-text .url{color:#0866ff;font-weight:400}
+.lip-facebook .lip-reac i:nth-child(n+2){display:none}
+.lip-facebook .lip-actions span{color:#65676b}
+/* Instagram: imagen primero, iconos, «Me gusta» y el texto debajo */
+.lip-instagram{display:flex;flex-direction:column;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#000;border-radius:8px}
+.lip-instagram .lip-head{order:1;align-items:center;padding:10px 12px}
+.lip-instagram .lip-avatar{width:34px;height:34px;border-radius:50%;padding:2px;border:2px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5) border-box}
+.lip-instagram .lip-who{flex-direction:row;align-items:center}
+.lip-instagram .lip-who b{display:none}
+.lip-instagram .lip-handle{font-size:14px!important;font-weight:600;color:#000!important}
+.lip-instagram .lip-follow{color:#000;font-weight:700;letter-spacing:1px}
+.lip-instagram .lip-media{order:2;margin-top:0}
+.lip-instagram .lip-media img{aspect-ratio:4/5;object-fit:cover;max-height:none}
+.lip-instagram .lip-actions{order:3;justify-content:flex-start;gap:14px;padding:8px 12px 2px}
+.lip-instagram .lip-actions span{flex:none;padding:0;font-size:22px;font-weight:400;color:#000}
+.lip-instagram .lip-actions span:last-child{margin-left:auto}
+.lip-instagram .lip-stats{order:4;border:0;padding:4px 12px 0;color:#000;font-weight:600;font-size:0}
+.lip-instagram .lip-stats .lip-reac,.lip-instagram .lip-stats .lip-sp{display:none}
+.lip-instagram #lip-stats{font-size:14px}
+.lip-instagram .lip-text{order:5;padding:4px 12px 12px;font-size:14px}
+.lip-instagram .lip-text::before{content:attr(data-handle) " ";font-weight:600}
+.lip-instagram .lip-text .tag{color:#00376b;font-weight:400}.lip-instagram .lip-text .url{color:#000;font-weight:400}
+.lip-instagram .lip-more{order:6;margin:0 12px 10px 0}
+/* X */
+.lip-x{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0f1419;padding-bottom:6px}
+.lip-x .lip-head{padding:12px 16px 0}
+.lip-x .lip-avatar{width:40px;height:40px;border-radius:50%;padding:4px}
+.lip-x .lip-who{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
+.lip-x .lip-who b{font-size:15px;font-weight:700}
+.lip-x .lip-who span{font-size:15px;color:#536471}
+.lip-x .lip-follow{color:#536471;font-weight:700}
+.lip-x .lip-text{padding:2px 16px 0 64px;font-size:15px}
+.lip-x .lip-text .tag,.lip-x .lip-text .url{color:#1d9bf0;font-weight:400}
+.lip-x .lip-more{margin-left:64px}
+.lip-x .lip-media{margin:10px 16px 0 64px}
+.lip-x .lip-media img{border-radius:16px;border:1px solid #cfd9de;aspect-ratio:16/9;object-fit:cover}
+.lip-x .lip-card{margin:0;border:1px solid #cfd9de;background:#fff;border-radius:16px}
+.lip-x .lip-stats{display:none}
+.lip-x .lip-actions{justify-content:space-between;padding:6px 16px 0 64px}
+.lip-x .lip-actions span{flex:none;padding:4px 0;font-weight:400;font-size:13px;color:#536471}
 /* Estadísticas: comparación de periodos */
 .stat-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:14px 18px}
 .stat-bar .field{margin:0}

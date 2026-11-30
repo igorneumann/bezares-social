@@ -220,7 +220,7 @@
     var url = link ? link.value : '';
     // En Instagram no hay enlaces; el tweet se copia tal cual (ya lleva el suyo)
     var withLink = addLink && addLink.checked && url && net !== 'instagram' && net !== 'x';
-    var hasImg = /^https:\/\/\S+$/i.test(img);
+    var hasImg = /^https:\/\/\S+$/i.test(img) || img.indexOf(location.origin + '/generadas/') === 0; // las generadas aquí, también en una copia local sin https
     // Mismo criterio que al publicar: con foto, el enlace va al final del texto; sin foto, como tarjeta.
     if (withLink && hasImg && !window.bzsLinksToSite(text, url) && text.trim()) text += '\n\n🔗 ' + url;
     renderText(text);
@@ -250,8 +250,20 @@
   moreBtn.addEventListener('click', function () { expanded = true; update(); });
   ['post_text', 'fb_text', 'ig_text', 'tweet_text'].forEach(function (id) { var a = document.getElementById(id); if (a) a.addEventListener('input', update); });
   document.addEventListener('bzsimg', update);
+  // Estilo de cada red: cabecera, botones y orden (Instagram: la imagen primero y el texto debajo). Los textos llegan del servidor.
+  var labels = {}; try { labels = JSON.parse(box.getAttribute('data-labels') || '{}'); } catch (x) {}
+  var restyle = function () {
+    var L = labels[net] || {}, set = function (id, v) { var n = document.getElementById(id); if (n) { n.textContent = v || ''; n.hidden = !v; } };
+    box.className = 'lip lip-' + net;
+    textEl.setAttribute('data-handle', box.getAttribute('data-handle') || ''); // Instagram: la cuenta delante del texto
+    set('lip-sub', L.sub); set('lip-time', L.time); set('lip-follow', L.follow); set('lip-stats', L.stats);
+    set('lip-handle', net === 'x' || net === 'instagram' ? (net === 'x' ? '@' : '') + (box.getAttribute('data-handle') || '') : '');
+    var acts = document.getElementById('lip-actions');
+    if (acts && L.actions) { acts.textContent = ''; L.actions.forEach(function (a) { acts.appendChild(el('span', null, a)); }); }
+  };
   document.addEventListener('bzsnettab', function (e) {
     net = e.detail || 'linkedin'; expanded = false;
+    restyle();
     if (head) head.textContent = '· así se verá en ' + ({ linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', x: 'X' }[net]);
     update();
   });

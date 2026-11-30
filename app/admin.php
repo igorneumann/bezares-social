@@ -672,18 +672,30 @@ class Admin
         $host = $f['news_url'] !== '' ? preg_replace('/^www\./', '', (string) parse_url($f['news_url'], PHP_URL_HOST)) : '';
         $img = $f['photo'] !== '' && stripos($f['photo'], 'https://') === 0;
         return '<div class="card preview-card"><h2>👁 Vista previa <span class="muted" id="lip-net">· así se verá en LinkedIn</span></h2>'
-            . '<div class="lip" id="li-preview" data-title="' . self::h($f['title']) . '">'
+            . '<div class="lip lip-linkedin" id="li-preview" data-title="' . self::h($f['title']) . '" data-handle="' . self::h(self::preview_handle()) . '" data-labels="' . self::h(json_encode(array(
+                'linkedin' => array('sub' => 'Página de empresa', 'time' => 'Ahora · 🌐', 'follow' => '+ Seguir', 'stats' => '0 comentarios · 0 veces compartido', 'actions' => array('👍 Recomendar', '💬 Comentar', '🔁 Compartir', '➤ Enviar')),
+                'facebook' => array('sub' => '', 'time' => 'Ahora · 🌎', 'follow' => '', 'stats' => '0 comentarios', 'actions' => array('👍 Me gusta', '💬 Comentar', '↪ Compartir')),
+                'instagram' => array('sub' => '', 'time' => '', 'follow' => '···', 'stats' => '0 Me gusta', 'actions' => array('♡', '💬', '➤', '🔖')),
+                'x' => array('sub' => '', 'time' => '· ahora', 'follow' => '···', 'stats' => '', 'actions' => array('💬 0', '🔁 0', '♡ 0', '📊 0')),
+            ), JSON_UNESCAPED_UNICODE)) . '">'
             . '<div class="lip-head"><img class="lip-avatar" src="/brand/bezares-social-icon.svg" alt="" width="48" height="48">'
-            . '<div class="lip-who"><b>Bezares S.A.</b><span>Página de empresa</span><span>Ahora · 🌐</span></div><span class="lip-follow">+ Seguir</span></div>'
+            . '<div class="lip-who"><b id="lip-name">Bezares S.A.</b><span class="lip-handle" id="lip-handle" hidden></span><span id="lip-sub">Página de empresa</span><span id="lip-time">Ahora · 🌐</span></div><span class="lip-follow" id="lip-follow">+ Seguir</span></div>'
             . '<div class="lip-text" id="lip-text">' . ($f['post_text'] !== '' ? nl2br(self::h($f['post_text'])) : '<span class="lip-empty">El texto del post aparecerá aquí cuando lo generes o lo escribas.</span>') . '</div>'
             . '<button type="button" class="lip-more" id="lip-more" hidden>…más</button>'
             . '<div class="lip-media" id="lip-media">'
             . ($img ? '<img src="' . self::h($f['photo']) . '" alt="">'
                 : ($f['news_url'] !== '' ? '<div class="lip-card"><div class="lip-card-img">📰</div><div><b>' . self::h($f['title'] ?: $f['news_url']) . '</b><span>' . self::h($host) . '</span></div></div>' : ''))
             . '</div>'
-            . '<div class="lip-stats"><span class="lip-reac"><i>👍</i><i>❤️</i><i>👏</i></span> 0<span class="lip-sp"></span>0 comentarios · 0 veces compartido</div>'
-            . '<div class="lip-actions"><span>👍 Recomendar</span><span>💬 Comentar</span><span>🔁 Compartir</span><span>➤ Enviar</span></div>'
+            . '<div class="lip-stats"><span class="lip-reac"><i>👍</i><i>❤️</i><i>👏</i></span> 0<span class="lip-sp"></span><span id="lip-stats">0 comentarios · 0 veces compartido</span></div>'
+            . '<div class="lip-actions" id="lip-actions"><span>👍 Recomendar</span><span>💬 Comentar</span><span>🔁 Compartir</span><span>➤ Enviar</span></div>'
             . '</div></div>';
+    }
+
+    /** Cuenta que se enseña en la vista previa de Instagram y X: la de Instagram si ya se conoce (sin llamar a la API), o «bezares». */
+    private static function preview_handle()
+    {
+        $u = Settings::get('ig_user_id') !== '' ? kv_get('ig_username:' . Settings::get('ig_user_id')) : null;
+        return is_string($u) && preg_match('/^[A-Za-z0-9._]{1,30}$/D', $u) ? $u : 'bezares';
     }
 
     private static function publish_result($p)
