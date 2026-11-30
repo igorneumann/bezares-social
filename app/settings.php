@@ -11,7 +11,7 @@ class Settings
 
     const DEFAULT_PROMPT_MENTION = 'Escriba un comentario breve, amable y profesional para esta publicación que menciona a Bezares SA, en nombre de Bezares SA y en el mismo idioma de la publicación';
 
-    const DEFAULT_PROMPT_IMAGE = 'Cree una imagen limpia, sin texto excepto lo del logo, y moderna, en formato cuadrado, para ilustrar esa noticia.';
+    const DEFAULT_PROMPT_IMAGE = 'Crea una imagen limpia y moderna, sin texto excepto el del logo, que ilustre de forma concreta el tema de esta noticia.';
     const DEFAULT_IMAGE_MODEL = 'gpt-image-2.6-flare';
 
     /** Servicios: clave => campos. type: text | secret | textarea | bool | hidden */
