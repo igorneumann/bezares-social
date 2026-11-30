@@ -215,7 +215,8 @@
 
   function update() {
     var text = source();
-    var img = photo ? photo.value.trim() : '';
+    var sameImg = document.getElementById('same-img'), own = document.getElementById('img_' + net);
+    var img = !(sameImg && sameImg.checked) && own && own.value.trim() ? own.value.trim() : (photo ? photo.value.trim() : ''); // la de esa red, o la de siempre
     var url = link ? link.value : '';
     // En Instagram no hay enlaces; el tweet se copia tal cual (ya lleva el suyo)
     var withLink = addLink && addLink.checked && url && net !== 'instagram' && net !== 'x';
@@ -248,6 +249,7 @@
 
   moreBtn.addEventListener('click', function () { expanded = true; update(); });
   ['post_text', 'fb_text', 'ig_text', 'tweet_text'].forEach(function (id) { var a = document.getElementById(id); if (a) a.addEventListener('input', update); });
+  document.addEventListener('bzsimg', update);
   document.addEventListener('bzsnettab', function (e) {
     net = e.detail || 'linkedin'; expanded = false;
     if (head) head.textContent = '· así se verá en ' + ({ linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', x: 'X' }[net]);
@@ -407,7 +409,8 @@
   }
   btn.addEventListener('click', function () {
     if (timer) return;
-    if (photo.value.trim() && !window.confirm('¿Sustituir la foto actual por la imagen nueva?')) return;
+    var perNet = !(document.getElementById('same-img') || {}).checked; // por defecto, una para cada red
+    if (!perNet && photo.value.trim() && !window.confirm('¿Sustituir la foto actual por la imagen nueva?')) return;
     var bytes = new Uint8Array(16);
     window.crypto.getRandomValues(bytes);
     var id = Array.from(bytes).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
@@ -415,6 +418,7 @@
     var started = Date.now();
     var data = new FormData();
     data.append('id', id);
+    data.append('per_net', perNet ? '1' : '');
     ['csrf', 'title', 'source', 'post_text'].forEach(function (k) {
       var f = form.querySelector('[name="' + k + '"]');
       data.append(k, f ? f.value : '');
@@ -429,13 +433,16 @@
     }).catch(function () { /* respuesta cortada: el estado dirá si sigue en marcha */ });
     timer = setInterval(function () {
       var secs = Math.round((Date.now() - started) / 1000);
-      if (secs > 320) { end('La imagen ha tardado demasiado. Vuelve a intentarlo.', true); return; }
-      say('Generando la imagen… ' + secs + ' s. No cierres ni cambies de página.');
+      if (secs > (perNet ? 620 : 320)) { end('La imagen ha tardado demasiado. Vuelve a intentarlo.', true); return; }
+      say((perNet ? 'Generando las imágenes de cada red… ' : 'Generando la imagen… ') + secs + ' s. No cierres ni cambies de página.');
       fetch('/imagen/estado?id=' + id, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
         return r.json();
       }).then(function (d) {
         if (mine !== run) return;
-        if (d.status === 'done') {
+        if (d.status === 'done' && d.urls) { // una para cada red
+          Object.keys(d.urls).forEach(function (n) { window.bzsSetNetImg(n, d.urls[n]); });
+          end('✓ Imágenes listas: cada red con su formato. Míralas en la vista previa, pestaña a pestaña.');
+        } else if (d.status === 'done') {
           photo.value = d.url;
           photo.dispatchEvent(new Event('input'));
           end('✓ Imagen lista: la tienes en la vista previa y en «Enlace de la foto».');
@@ -454,6 +461,29 @@
       e.stopImmediatePropagation();
     }
   }, true);
+})();
+
+/* Una imagen para cada red: miniaturas con su formato; ✕ la quita (esa red usa entonces la foto de siempre). */
+(function () {
+  'use strict';
+  var same = document.getElementById('same-img'), box = document.getElementById('img-nets'), fmt = document.querySelector('.img-fmt');
+  window.bzsSetNetImg = function (net, url) {
+    var input = document.getElementById('img_' + net), fig = box && box.querySelector('[data-img-net="' + net + '"]');
+    if (input) input.value = url || '';
+    if (fig) {
+      fig.hidden = !url;
+      var im = fig.querySelector('img'), a = fig.querySelector('a');
+      if (im) im.src = url || '';
+      if (a) a.href = url || '#';
+    }
+    document.dispatchEvent(new Event('bzsimg'));
+  };
+  if (!same || !box) return;
+  same.addEventListener('change', function () { box.hidden = same.checked; if (fmt) fmt.hidden = same.checked; document.dispatchEvent(new Event('bzsimg')); });
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-img-del]');
+    if (b) window.bzsSetNetImg(b.getAttribute('data-img-del'), '');
+  });
 })();
 
 // Listados archivados por mes (Chats, Publicaciones): la cabecera de cada mes lo abre y lo pliega

@@ -17,7 +17,7 @@ class Publisher
 
     /**
      * Comprueba y normaliza los datos de una publicación.
-     * @param array $d {title, news_url, image_url, post_text, tweet_text, texts?{facebook?, instagram?}, add_link(bool), networks(array), user_id}
+     * @param array $d {title, news_url, image_url, post_text, tweet_text, texts?{facebook?, instagram?}, images?{red: url}, add_link(bool), networks(array), user_id}
      */
     private static function prepare(array $d)
     {
@@ -44,7 +44,13 @@ class Publisher
             throw new AppError('El texto de Instagram tiene ' . mb_strlen($texts['instagram']) . ' caracteres e Instagram admite 2.200.');
         }
         $image = safe_url($d['image_url']);
-        if ($image === '' && in_array('instagram', $networks, true)) {
+        $images = array(); // la de cada red, con su formato (si no, $image)
+        foreach (isset($d['images']) ? (array) $d['images'] : array() as $net => $u) {
+            if (in_array($net, $networks, true) && ($u = safe_url((string) $u)) !== '') {
+                $images[$net] = mb_substr($u, 0, 1000);
+            }
+        }
+        if ($image === '' && !isset($images['instagram']) && in_array('instagram', $networks, true)) {
             throw new AppError('Instagram necesita una foto: pega el enlace de una imagen o desmarca Instagram.');
         }
         return array(
@@ -55,6 +61,7 @@ class Publisher
             'post_text'  => $post,
             'tweet_text' => $tweet,
             'texts'      => $texts ? json_encode($texts, JSON_UNESCAPED_UNICODE) : null,
+            'images'     => $images ? json_encode($images, JSON_UNESCAPED_SLASHES) : null,
             'networks'   => implode(',', $networks),
             'add_link'   => empty($d['add_link']) ? 0 : 1,
         );
@@ -189,7 +196,10 @@ class Publisher
         $image = safe_url($p['image_url']);
         $post = $p['post_text'];
         $texts = json_decode((string) (isset($p['texts']) ? $p['texts'] : ''), true) ?: array(); // los propios de Facebook e Instagram
+        $images = json_decode((string) (isset($p['images']) ? $p['images'] : ''), true) ?: array(); // la imagen de cada red, con su formato
+        $shared = $image;
         foreach (array_filter(explode(',', $p['networks'])) as $net) {
+            $image = safe_url(isset($images[$net]) ? (string) $images[$net] : '') ?: $shared;
             $row = array('publication_id' => (int) $pubId, 'network' => $net, 'status' => 'error', 'error' => self::INTERRUPTED, 'created_at' => time());
             // El resultado se guarda antes de enviar: si el proceso se corta, queda como error y no se da por publicado.
             $rowId = DB::insert('posts', $row);

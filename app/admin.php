@@ -285,7 +285,7 @@ class Admin
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         }
-        ImageGen::work($id, $me['id'], $title, $source, $post);
+        ImageGen::work($id, $me['id'], $title, $source, $post, self::post('per_net') === '1'); // una para cada red, con su formato
         exit;
     }
 
@@ -411,7 +411,7 @@ class Admin
     {
         $f = array(
             'in1' => '', 'in2' => '', 'photo' => '', 'news_url' => '', 'title' => '', 'source' => '',
-            'post_text' => '', 'fb_text' => '', 'ig_text' => '', 'same_text' => '', 'tweet_text' => '', 'add_link' => '1', 'networks' => null, 'when' => '',
+            'post_text' => '', 'fb_text' => '', 'ig_text' => '', 'same_text' => '', 'per_img' => '1', 'img_linkedin' => '', 'img_facebook' => '', 'img_instagram' => '', 'img_x' => '', 'tweet_text' => '', 'add_link' => '1', 'networks' => null, 'when' => '',
             'changes' => '', 'target' => 'both', 'link_es' => '', 'link_en' => '',
         );
         $err = '';
@@ -441,6 +441,10 @@ class Admin
             $f['title'] = clean_line($f['title'], 300);
             $f['add_link'] = self::post('add_link') ? '1' : '';
             $f['same_text'] = self::post('same_text') ? '1' : ''; // «Usar el mismo texto para LinkedIn, Facebook e Instagram»
+            $f['per_img'] = self::post('same_img') ? '' : '1'; // una imagen para cada red, salvo con «Usar la misma imagen para todas las redes»
+            foreach (array('linkedin', 'facebook', 'instagram', 'x') as $n) {
+                $f['img_' . $n] = safe_url($f['img_' . $n]);
+            }
             $f['networks'] = isset($_POST['networks']) && is_array($_POST['networks']) ? array_map('strval', $_POST['networks']) : array();
             $action = self::post('action');
             try {
@@ -508,6 +512,7 @@ class Admin
                         'title' => $f['title'], 'news_url' => $f['news_url'], 'image_url' => $f['photo'],
                         'post_text' => $f['post_text'], 'tweet_text' => $f['tweet_text'],
                         'texts' => $f['same_text'] !== '' ? array() : array('facebook' => $f['fb_text'], 'instagram' => $f['ig_text']),
+                        'images' => $f['per_img'] === '' ? array() : array('linkedin' => $f['img_linkedin'], 'facebook' => $f['img_facebook'], 'instagram' => $f['img_instagram']),
                         'add_link' => $f['add_link'] === '1', 'networks' => $f['networks'], 'user_id' => $me['id'],
                     );
                     if ($action === 'schedule') {
@@ -550,6 +555,7 @@ class Admin
             . '<input type="hidden" name="link_en" value="' . self::h($f['link_en']) . '">'
             . '<input type="hidden" name="title" value="' . self::h($f['title']) . '">'
             . '<input type="hidden" name="source" value="' . self::h($f['source']) . '">'
+            . implode('', array_map(function ($n) use ($f) { return '<input type="hidden" name="img_' . $n . '" id="img_' . $n . '" value="' . self::h($f['img_' . $n]) . '">'; }, array('linkedin', 'facebook', 'instagram', 'x')))
             . '<div class="pub-grid"><div class="pub-main"><div class="card"><h2><span class="step">1</span> Contenido</h2>'
             . '<div class="field"><label for="in1">Noticia o página web: enlace o texto</label>'
             . '<textarea id="in1" name="in1" rows="2" placeholder="https://bezares.com/noticias/…  o pega aquí el texto">' . self::h($f['in1']) . '</textarea>'
@@ -601,7 +607,12 @@ class Admin
 
         // Imagen con IA: rellena el enlace de la foto sin recargar la página
         if ($hasTexts) {
-            $body .= '<div class="revise imggen"><div><b>🖼 Imagen para la noticia</b><br><small class="muted">ChatGPT crea una imagen cuadrada con el logo de Bezares y la pone como foto. Puede tardar un par de minutos y tiene un coste. Revísala antes de publicar: el logo puede no salir idéntico.</small>'
+            $body .= '<div class="revise imggen"><div><b>🖼 Imagen para la noticia</b><br><small class="muted">ChatGPT crea una imagen con el logo de Bezares. Puede tardar un par de minutos y tiene un coste. Revísala antes de publicar: el logo puede no salir idéntico.</small>'
+                . '<small class="muted img-fmt"' . ($f['per_img'] !== '' ? '' : ' hidden') . '>Una imagen para cada red, con su formato: LinkedIn 1,91:1 · Facebook e Instagram 4:5 · X 16:9 (se generan dos y se recortan). La de X es para descargarla y subirla con el tweet.</small>'
+                . '<label class="check img-per"><input type="checkbox" name="same_img" value="1" id="same-img"' . ($f['per_img'] === '' ? ' checked' : '') . '> Usar la misma imagen para todas las redes (cuadrada)</label>'
+                . '<div class="img-nets" id="img-nets"' . ($f['per_img'] !== '' ? '' : ' hidden') . '>' . implode('', array_map(function ($n) use ($f) {
+                    return '<figure class="img-net" data-img-net="' . $n . '"' . ($f['img_' . $n] !== '' ? '' : ' hidden') . '><a href="' . self::h($f['img_' . $n]) . '" target="_blank" rel="noopener"><img src="' . self::h($f['img_' . $n]) . '" alt=""></a><figcaption>' . self::net_badge($n) . ' <small>' . array('linkedin' => '1,91:1', 'facebook' => '4:5', 'instagram' => '4:5', 'x' => '16:9')[$n] . '</small><button type="button" data-img-del="' . $n . '" aria-label="Quitar" title="Quitar">✕</button></figcaption></figure>';
+                }, array('linkedin', 'facebook', 'instagram', 'x'))) . '</div>'
                 . '<p class="ai-msg" id="img-msg" role="status"></p></div>'
                 . '<button type="button" class="btn btn-secondary" id="img-gen">🖼 Generar imagen</button></div>';
         }

@@ -56,7 +56,7 @@ class DB
         self::exec('UPDATE `' . $table . '` SET ' . $set . ' WHERE ' . $w, array_merge(array_values($data), array_values($where)));
     }
 
-    const SCHEMA_VERSION = '11';
+    const SCHEMA_VERSION = '12';
 
     /** Crea las tablas si la versión guardada no es la actual. */
     public static function ensure_schema()
@@ -220,6 +220,10 @@ class DB
         // v11: un texto propio para Facebook e Instagram (JSON; LinkedIn usa post_text y X tweet_text).
         if (!in_array('texts', $cols, true)) {
             self::pdo()->exec('ALTER TABLE publications ADD texts TEXT NULL AFTER tweet_text');
+        }
+        // v12: la imagen de cada red, con su formato (JSON red → enlace; si falta, image_url).
+        if (!in_array('images', $cols, true)) {
+            self::pdo()->exec('ALTER TABLE publications ADD images TEXT NULL AFTER image_url');
         }
     }
 }

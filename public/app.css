@@ -200,6 +200,16 @@ table.mini td{padding:6px 8px;font-size:13px;vertical-align:top}
 .nt.nt-same [data-tab="facebook"],.nt.nt-same [data-tab="instagram"]{display:none}
 .nt-pane textarea{width:100%}
 .nt-pane>small{display:block;margin-top:4px}
+/* Una imagen para cada red */
+.img-fmt{display:block;margin:6px 0 2px}.img-fmt[hidden]{display:none}
+.img-per{align-items:flex-start;margin:8px 0 4px;font-size:13.5px}
+.img-nets{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.img-nets[hidden],.img-net[hidden]{display:none}
+.img-net{margin:0;width:130px}
+.img-net img{display:block;width:100%;height:96px;object-fit:contain;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.img-net figcaption{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:12px}
+.img-net figcaption small{color:var(--muted)}
+.img-net figcaption button{margin-left:auto;border:0;background:none;color:var(--muted);cursor:pointer}
 .lip-noimg{margin:8px 12px;padding:22px 12px;border:1px dashed #c9c9c9;border-radius:8px;text-align:center;color:#666;font-size:13px}
 .preview-card{background:#f4f2ee;position:sticky;top:16px}
 @media (max-width:1100px){.pub-grid{grid-template-columns:1fr}.preview-card{position:static}}
