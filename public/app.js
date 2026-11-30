@@ -126,15 +126,15 @@
     update();
   });
 
-  // Los botones de publicar se activan cuando hay texto en el post (el tweet solo se copia)
+  // Los botones de publicar se activan cuando hay texto para LinkedIn, Facebook o Instagram (el tweet solo se copia)
   var pubs = document.querySelectorAll('button[value="publish"], button[value="schedule"]');
   if (pubs.length) {
-    var postText = document.getElementById('post_text');
+    var areas = ['post_text', 'fb_text', 'ig_text'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
     var check = function () {
-      var has = !!postText && postText.value.trim() !== '';
+      var has = areas.some(function (a) { return a.value.trim() !== ''; });
       pubs.forEach(function (b) { b.disabled = !has; });
     };
-    if (postText) postText.addEventListener('input', check);
+    areas.forEach(function (a) { a.addEventListener('input', check); });
     check();
   }
   // Botones que exigen un campo relleno («Aplicar cambios», «Programar»). El aviso se quita al pulsar
@@ -168,6 +168,15 @@
   var moreBtn = document.getElementById('lip-more');
   var media = document.getElementById('lip-media');
   var post = document.getElementById('post_text');
+  var net = 'linkedin', head = document.getElementById('lip-net');
+  var same = document.querySelector('[data-same]');
+  // El texto de la red elegida: Facebook e Instagram, el suyo (o el de LinkedIn si está vacío o con «mismo texto»)
+  var source = function () {
+    var id = { linkedin: 'post_text', facebook: 'fb_text', instagram: 'ig_text', x: 'tweet_text' }[net];
+    var own = document.getElementById(id);
+    if (net !== 'x' && net !== 'linkedin' && (!own || !own.value.trim() || (same && same.checked))) own = post;
+    return own ? own.value : '';
+  };
   var photo = document.getElementById('photo');
   var link = document.querySelector('input[name="news_url"]');
   var addLink = document.querySelector('input[name="add_link"]');
@@ -205,10 +214,11 @@
   }
 
   function update() {
-    var text = post ? post.value : '';
+    var text = source();
     var img = photo ? photo.value.trim() : '';
     var url = link ? link.value : '';
-    var withLink = addLink && addLink.checked && url;
+    // En Instagram no hay enlaces; el tweet se copia tal cual (ya lleva el suyo)
+    var withLink = addLink && addLink.checked && url && net !== 'instagram' && net !== 'x';
     var hasImg = /^https:\/\/\S+$/i.test(img);
     // Mismo criterio que al publicar: con foto, el enlace va al final del texto; sin foto, como tarjeta.
     if (withLink && hasImg && !window.bzsLinksToSite(text, url) && text.trim()) text += '\n\n🔗 ' + url;
@@ -223,6 +233,8 @@
       im.alt = '';
       im.src = img;
       media.appendChild(im);
+    } else if (net === 'instagram') {
+      media.appendChild(el('div', 'lip-noimg', 'Instagram necesita una foto: pega su enlace arriba o genérala con IA.'));
     } else if (withLink) {
       var card = el('div', 'lip-card');
       card.appendChild(el('div', 'lip-card-img', '📰'));
@@ -235,7 +247,13 @@
   }
 
   moreBtn.addEventListener('click', function () { expanded = true; update(); });
-  if (post) post.addEventListener('input', update);
+  ['post_text', 'fb_text', 'ig_text', 'tweet_text'].forEach(function (id) { var a = document.getElementById(id); if (a) a.addEventListener('input', update); });
+  document.addEventListener('bzsnettab', function (e) {
+    net = e.detail || 'linkedin'; expanded = false;
+    if (head) head.textContent = '· así se verá en ' + ({ linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram', x: 'X' }[net]);
+    update();
+  });
+  if (same) same.addEventListener('change', update);
   if (photo) photo.addEventListener('input', update);
   if (addLink) addLink.addEventListener('change', update);
   update();
@@ -337,6 +355,30 @@
       b.disabled = false;
       b.textContent = label;
     });
+  });
+})();
+
+/* Publicar: un texto para cada red en pestañas. «Usar el mismo texto…» deja una sola (LinkedIn, Facebook e Instagram) y X.
+   La pestaña elegida se avisa con «bzsnettab» (la vista previa la sigue); el punto verde, si esa red ya tiene texto. */
+(function () {
+  'use strict';
+  var nt = document.querySelector('[data-net-tabs]');
+  if (!nt) return;
+  var tabs = nt.querySelectorAll('[data-tab]'), panes = nt.querySelectorAll('[data-pane]'), same = nt.querySelector('[data-same]');
+  var show = function (net) {
+    tabs.forEach(function (t) { var on = t.getAttribute('data-tab') === net; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== net; });
+    document.dispatchEvent(new CustomEvent('bzsnettab', { detail: net }));
+  };
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-tab')); }); });
+  if (same) same.addEventListener('change', function () {
+    nt.classList.toggle('nt-same', same.checked);
+    var cur = nt.querySelector('[data-tab].on');
+    show(same.checked && cur && /facebook|instagram/.test(cur.getAttribute('data-tab')) ? 'linkedin' : (cur ? cur.getAttribute('data-tab') : 'linkedin'));
+  });
+  nt.querySelectorAll('textarea[data-net]').forEach(function (a) {
+    var dot = nt.querySelector('[data-tab="' + a.getAttribute('data-net') + '"] .nt-dot');
+    a.addEventListener('input', function () { if (dot) dot.hidden = !a.value.trim(); });
   });
 })();
 

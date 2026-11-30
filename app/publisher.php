@@ -17,7 +17,7 @@ class Publisher
 
     /**
      * Comprueba y normaliza los datos de una publicación.
-     * @param array $d {title, news_url, image_url, post_text, tweet_text, add_link(bool), networks(array), user_id}
+     * @param array $d {title, news_url, image_url, post_text, tweet_text, texts?{facebook?, instagram?}, add_link(bool), networks(array), user_id}
      */
     private static function prepare(array $d)
     {
@@ -27,8 +27,21 @@ class Publisher
         }
         $post = trim($d['post_text']);
         $tweet = trim($d['tweet_text']);
-        if ($post === '') {
-            throw new AppError('El texto del post está vacío.');
+        // Facebook e Instagram pueden llevar su propio texto; si no, el del post (el de LinkedIn)
+        $texts = array();
+        foreach (array('facebook', 'instagram') as $net) {
+            $t = isset($d['texts'][$net]) ? trim((string) $d['texts'][$net]) : '';
+            if ($t !== '' && in_array($net, $networks, true)) {
+                $texts[$net] = $t;
+            }
+        }
+        foreach ($networks as $net) {
+            if ((isset($texts[$net]) ? $texts[$net] : $post) === '') {
+                throw new AppError($net === 'linkedin' || empty($d['texts']) ? 'El texto del post está vacío.' : 'El texto de ' . Social::label($net) . ' está vacío: escríbelo o desmarca ' . Social::label($net) . '.');
+            }
+        }
+        if (isset($texts['instagram']) && mb_strlen($texts['instagram']) > 2200) {
+            throw new AppError('El texto de Instagram tiene ' . mb_strlen($texts['instagram']) . ' caracteres e Instagram admite 2.200.');
         }
         $image = safe_url($d['image_url']);
         if ($image === '' && in_array('instagram', $networks, true)) {
@@ -36,11 +49,12 @@ class Publisher
         }
         return array(
             'user_id'    => (int) $d['user_id'],
-            'title'      => mb_substr($d['title'] ?: mb_substr(strtok($post, "\n"), 0, 120), 0, 300),
+            'title'      => mb_substr($d['title'] ?: mb_substr(strtok($post !== '' ? $post : (string) reset($texts), "\n"), 0, 120), 0, 300),
             'news_url'   => mb_substr(safe_url($d['news_url']), 0, 1000),
             'image_url'  => mb_substr($image, 0, 1000),
             'post_text'  => $post,
             'tweet_text' => $tweet,
+            'texts'      => $texts ? json_encode($texts, JSON_UNESCAPED_UNICODE) : null,
             'networks'   => implode(',', $networks),
             'add_link'   => empty($d['add_link']) ? 0 : 1,
         );
@@ -174,6 +188,7 @@ class Publisher
         $link = safe_url($p['news_url']);
         $image = safe_url($p['image_url']);
         $post = $p['post_text'];
+        $texts = json_decode((string) (isset($p['texts']) ? $p['texts'] : ''), true) ?: array(); // los propios de Facebook e Instagram
         foreach (array_filter(explode(',', $p['networks'])) as $net) {
             $row = array('publication_id' => (int) $pubId, 'network' => $net, 'status' => 'error', 'error' => self::INTERRUPTED, 'created_at' => time());
             // El resultado se guarda antes de enviar: si el proceso se corta, queda como error y no se da por publicado.
@@ -186,7 +201,7 @@ class Publisher
                 if (!Settings::configured($net)) {
                     throw new AppError('No está configurada (Configuración → ' . Social::NETWORKS[$net] . ').');
                 }
-                $text = $post;
+                $text = isset($texts[$net]) && trim((string) $texts[$net]) !== '' ? (string) $texts[$net] : $post;
                 $hasLink = $link !== '' && PostText::links_to_site($text, $link);
                 // El enlace se añade al texto donde no hay tarjeta de enlace (Instagram no admite enlaces en el texto).
                 if ((int) $p['add_link'] && $link !== '' && !$hasLink) {

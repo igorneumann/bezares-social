@@ -105,6 +105,24 @@ class AI
         return self::finish($text, $news, $tweet, $sep, true);
     }
 
+    /** Cómo adaptar el texto a cada red (se añade al prompt de siempre). */
+    const NET_STYLE = array(
+        'linkedin' => 'Escríbelo para LinkedIn: tono profesional y claro, con el valor para empresas y profesionales; puede ser algo más largo; termina con 3 a 5 hashtags.',
+        'facebook' => 'Escríbelo para Facebook: tono cercano y conversacional, más corto que en LinkedIn, con alguna pregunta que anime a comentar; como mucho 3 hashtags.',
+        'instagram' => 'Escríbelo para Instagram: empieza con una frase que enganche, párrafos cortos y emojis con moderación. NO pongas ningún enlace (en Instagram no se pueden pulsar): si hace falta, di «enlace en la bio». Termina con 5 a 10 hashtags. Como mucho 2.200 caracteres.',
+    );
+
+    /** Genera el texto de una red (LinkedIn, Facebook o Instagram) adaptado a ella. */
+    public static function generate_net($net, $prompt, array $news)
+    {
+        if ($net === 'instagram') {
+            $news['links'] = array(); // sin enlaces: en Instagram no se pueden pulsar
+        }
+        $sep = self::separator();
+        $text = self::chat(trim($prompt) . "\n\n" . (isset(self::NET_STYLE[$net]) ? self::NET_STYLE[$net] : '') . "\n\n" . self::rules($news, false, $sep) . "\n\n" . self::news_block($news));
+        return self::finish($text, $news, false, $sep, $net !== 'instagram');
+    }
+
     /**
      * Aplica los cambios pedidos por el usuario a un texto ya generado (con sus ediciones a mano).
      * No vuelve a añadir un enlace que el usuario haya quitado.

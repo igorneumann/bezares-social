@@ -56,7 +56,7 @@ class DB
         self::exec('UPDATE `' . $table . '` SET ' . $set . ' WHERE ' . $w, array_merge(array_values($data), array_values($where)));
     }
 
-    const SCHEMA_VERSION = '10';
+    const SCHEMA_VERSION = '11';
 
     /** Crea las tablas si la versión guardada no es la actual. */
     public static function ensure_schema()
@@ -216,6 +216,10 @@ class DB
             self::pdo()->exec('ALTER TABLE publications ADD tweet_text TEXT NULL AFTER post_text');
             self::pdo()->exec("UPDATE publications SET tweet_text = '' WHERE tweet_text IS NULL");
             self::pdo()->exec('ALTER TABLE publications MODIFY tweet_text TEXT NOT NULL');
+        }
+        // v11: un texto propio para Facebook e Instagram (JSON; LinkedIn usa post_text y X tweet_text).
+        if (!in_array('texts', $cols, true)) {
+            self::pdo()->exec('ALTER TABLE publications ADD texts TEXT NULL AFTER tweet_text');
         }
     }
 }

@@ -185,6 +185,22 @@ table.mini td{padding:6px 8px;font-size:13px;vertical-align:top}
 /* Publicar: contenido + vista previa */
 .pub-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .pub-grid>.card{margin-bottom:18px}
+/* Publicar: los pasos a la izquierda y la vista previa fija a la derecha; un texto por red en pestañas */
+.pub-main{min-width:0}
+.nt{margin:4px 0 12px}
+.nt-same-ck{margin:0 0 10px}
+.nt-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:10px}
+.nt-tab{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:7px 10px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit;font-size:13.5px;color:var(--muted);opacity:.75;margin-bottom:-1px;border-bottom:2px solid transparent}
+.nt-tab:hover{opacity:1}
+.nt-tab.on{opacity:1;color:var(--text);border-bottom-color:var(--brand);background:var(--bg);font-weight:600}
+.nt-dot{width:7px;height:7px;border-radius:50%;background:#1D9E75}
+.nt-dot[hidden]{display:none}
+.nt .nt-all{display:none}
+.nt.nt-same .nt-all{display:inline}.nt.nt-same .nt-one{display:none}
+.nt.nt-same [data-tab="facebook"],.nt.nt-same [data-tab="instagram"]{display:none}
+.nt-pane textarea{width:100%}
+.nt-pane>small{display:block;margin-top:4px}
+.lip-noimg{margin:8px 12px;padding:22px 12px;border:1px dashed #c9c9c9;border-radius:8px;text-align:center;color:#666;font-size:13px}
 .preview-card{background:#f4f2ee;position:sticky;top:16px}
 @media (max-width:1100px){.pub-grid{grid-template-columns:1fr}.preview-card{position:static}}
 /* Post con estilo LinkedIn */

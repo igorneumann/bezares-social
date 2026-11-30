@@ -411,7 +411,7 @@ class Admin
     {
         $f = array(
             'in1' => '', 'in2' => '', 'photo' => '', 'news_url' => '', 'title' => '', 'source' => '',
-            'post_text' => '', 'tweet_text' => '', 'add_link' => '1', 'networks' => null, 'when' => '',
+            'post_text' => '', 'fb_text' => '', 'ig_text' => '', 'same_text' => '', 'tweet_text' => '', 'add_link' => '1', 'networks' => null, 'when' => '',
             'changes' => '', 'target' => 'both', 'link_es' => '', 'link_en' => '',
         );
         $err = '';
@@ -440,6 +440,7 @@ class Admin
             $f['link_en'] = safe_url($f['link_en']);
             $f['title'] = clean_line($f['title'], 300);
             $f['add_link'] = self::post('add_link') ? '1' : '';
+            $f['same_text'] = self::post('same_text') ? '1' : ''; // «Usar el mismo texto para LinkedIn, Facebook e Instagram»
             $f['networks'] = isset($_POST['networks']) && is_array($_POST['networks']) ? array_map('strval', $_POST['networks']) : array();
             $action = self::post('action');
             try {
@@ -461,7 +462,13 @@ class Admin
                         $f['photo'] = $news['image'];
                     }
                     $prompt = Settings::get('prompt_post') ?: Settings::DEFAULT_PROMPT_POST;
-                    $f['post_text'] = AI::generate($prompt, $news);
+                    if ($f['same_text'] !== '') {
+                        $f['post_text'] = AI::generate($prompt, $news);
+                    } else { // la IA escribe el de cada red adaptado a ella
+                        $f['post_text'] = AI::generate_net('linkedin', $prompt, $news);
+                        $f['fb_text'] = AI::generate_net('facebook', $prompt, $news);
+                        $f['ig_text'] = AI::generate_net('instagram', $prompt, $news);
+                    }
                     $f['tweet_text'] = AI::generate(Settings::get('prompt_tweet') ?: Settings::DEFAULT_PROMPT_TWEET, $news, true);
                     // El tweet se copia a mano: debe llevar ya el enlace de su idioma.
                     if ($f['add_link'] !== '' && $f['news_url'] !== '' && !PostText::links_to_site($f['tweet_text'], $f['news_url'])) {
@@ -474,7 +481,7 @@ class Admin
                     if (trim($f['changes']) === '') {
                         throw new AppError('Escribe qué cambios quieres que haga ChatGPT.');
                     }
-                    $doPost = $f['target'] !== 'tweet' && $f['post_text'] !== '';
+                    $doPost = $f['target'] !== 'tweet' && ($f['post_text'] !== '' || ($f['same_text'] === '' && ($f['fb_text'] !== '' || $f['ig_text'] !== '')));
                     $doTweet = $f['target'] !== 'post' && $f['tweet_text'] !== '';
                     if (!$doPost && !$doTweet) {
                         throw new AppError('No hay ningún texto que cambiar: genera o escribe primero el texto.');
@@ -483,8 +490,12 @@ class Admin
                         'links' => array_filter(array('es' => $f['link_es'], 'en' => $f['link_en'])));
                     $changes = mb_substr($f['changes'], 0, 2000);
                     // Los dos textos se sustituyen a la vez: si una de las llamadas falla, no se pierde ni se mezcla nada.
-                    $newPost = $doPost ? AI::revise($f['post_text'], $changes, $news) : $f['post_text'];
+                    $newPost = $doPost && $f['post_text'] !== '' ? AI::revise($f['post_text'], $changes, $news) : $f['post_text'];
+                    $newFb = $doPost && $f['same_text'] === '' && $f['fb_text'] !== '' ? AI::revise($f['fb_text'], $changes, $news) : $f['fb_text'];
+                    $newIg = $doPost && $f['same_text'] === '' && $f['ig_text'] !== '' ? AI::revise($f['ig_text'], $changes, $news) : $f['ig_text'];
                     $newTweet = $doTweet ? AI::revise($f['tweet_text'], $changes, $news, true) : $f['tweet_text'];
+                    $f['fb_text'] = $newFb;
+                    $f['ig_text'] = $newIg;
                     $f['post_text'] = $newPost;
                     $f['tweet_text'] = $newTweet;
                     $f['changes'] = '';
@@ -496,6 +507,7 @@ class Admin
                     $data = array(
                         'title' => $f['title'], 'news_url' => $f['news_url'], 'image_url' => $f['photo'],
                         'post_text' => $f['post_text'], 'tweet_text' => $f['tweet_text'],
+                        'texts' => $f['same_text'] !== '' ? array() : array('facebook' => $f['fb_text'], 'instagram' => $f['ig_text']),
                         'add_link' => $f['add_link'] === '1', 'networks' => $f['networks'], 'user_id' => $me['id'],
                     );
                     if ($action === 'schedule') {
@@ -538,7 +550,7 @@ class Admin
             . '<input type="hidden" name="link_en" value="' . self::h($f['link_en']) . '">'
             . '<input type="hidden" name="title" value="' . self::h($f['title']) . '">'
             . '<input type="hidden" name="source" value="' . self::h($f['source']) . '">'
-            . '<div class="pub-grid"><div class="card"><h2><span class="step">1</span> Contenido</h2>'
+            . '<div class="pub-grid"><div class="pub-main"><div class="card"><h2><span class="step">1</span> Contenido</h2>'
             . '<div class="field"><label for="in1">Noticia o página web: enlace o texto</label>'
             . '<textarea id="in1" name="in1" rows="2" placeholder="https://bezares.com/noticias/…  o pega aquí el texto">' . self::h($f['in1']) . '</textarea>'
             . '<small>Sirve el enlace de cualquier página: una noticia de tu web, un artículo, un producto… Se lee su texto y su imagen. Si pegas texto, se usa tal cual.</small></div>'
@@ -549,10 +561,10 @@ class Admin
             . '<small>Si lo dejas vacío se usa la imagen destacada de la noticia. Instagram necesita foto obligatoriamente.</small>'
             . '</div>'
             . '<div class="actions-row"><button class="btn btn-primary" name="action" value="generate" data-busy="Leyendo la noticia y generando los textos con ChatGPT…">✨ Generar textos</button></div>'
-            . '</div>'
-            . self::linkedin_preview($f) . '</div>';
+            . '</div>';
 
-        $hasTexts = $f['post_text'] !== '' || $f['tweet_text'] !== '';
+        $hasTexts = $f['post_text'] !== '' || $f['tweet_text'] !== '' || $f['fb_text'] !== '' || $f['ig_text'] !== '';
+        $canPublish = $f['post_text'] !== '' || $f['fb_text'] !== '' || $f['ig_text'] !== ''; // el tweet solo se copia
         $body .= '<div class="card' . ($hasTexts ? '' : ' card-dim') . '"><h2><span class="step">2</span> Textos para redes sociales</h2>';
         if ($f['news_url'] !== '' || $f['title'] !== '') {
             $body .= '<div class="info-box">📰 Noticia: <b>' . self::h($f['title'] ?: $f['news_url']) . '</b>'
@@ -568,12 +580,23 @@ class Admin
                 . ($f['source'] !== '' ? '<details><summary>Texto leído</summary><div class="src">' . nl2br(self::h($f['source'])) . (mb_strlen($f['source']) >= 1500 ? '…' : '') . '</div></details>' : '')
                 . '</div>';
         }
-        $body .= '<div class="grid2">'
-            . '<div class="field"><div class="label-row"><label for="post_text">Post · LinkedIn, Facebook e Instagram</label><button type="button" class="btn btn-ghost btn-sm" data-copy="post_text">Copiar</button></div>'
-            . '<textarea id="post_text" name="post_text" rows="16" data-count="3000">' . self::h($f['post_text']) . '</textarea><small class="counter" data-for="post_text"></small></div>'
-            . '<div class="field"><div class="label-row"><label for="tweet_text">Tweet · X <span class="muted">(para copiar)</span></label><button type="button" class="btn btn-ghost btn-sm" data-copy="tweet_text">Copiar</button></div>'
-            . '<textarea id="tweet_text" name="tweet_text" rows="6" data-count="280" data-tweet>' . self::h($f['tweet_text']) . '</textarea><small class="counter" data-for="tweet_text"></small>'
-            . '<small>El panel no publica en X: copia el tweet y pégalo allí. Los enlaces cuentan como 23 caracteres.</small></div>'
+        // Un texto para cada red, en pestañas (la vista previa de la derecha enseña la pestaña elegida). Con «mismo texto»,
+        // uno solo para LinkedIn, Facebook e Instagram, como antes. El de X solo se copia: el panel no publica en X.
+        $same = $f['same_text'] !== '';
+        $pane = function ($net, $id, $label, $max, $text, $extra = '', $tweet = false) {
+            return '<div class="nt-pane" data-pane="' . $net . '"' . ($net === 'linkedin' ? '' : ' hidden') . '><div class="label-row"><label for="' . $id . '">' . $label . '</label><button type="button" class="btn btn-ghost btn-sm" data-copy="' . $id . '">Copiar</button></div>'
+                . '<textarea id="' . $id . '" name="' . $id . '" rows="12" data-count="' . $max . '"' . ($tweet ? ' data-tweet' : '') . ' data-net="' . $net . '">' . self::h($text) . '</textarea><small class="counter" data-for="' . $id . '"></small>' . $extra . '</div>';
+        };
+        $tab = function ($net, $label, $text) {
+            return '<button type="button" role="tab" class="nt-tab' . ($net === 'linkedin' ? ' on' : '') . '" data-tab="' . $net . '" aria-selected="' . ($net === 'linkedin' ? 'true' : 'false') . '">' . $label . '<i class="nt-dot"' . (trim($text) !== '' ? '' : ' hidden') . '></i></button>';
+        };
+        $body .= '<div class="nt' . ($same ? ' nt-same' : '') . '" data-net-tabs>'
+            . '<label class="check nt-same-ck"><input type="checkbox" name="same_text" value="1" data-same' . ($same ? ' checked' : '') . '> Usar el mismo texto para LinkedIn, Facebook e Instagram</label>'
+            . '<div class="nt-tabs" role="tablist">' . $tab('linkedin', '<span class="nt-one">' . self::net_badge('linkedin') . '</span><span class="nt-all">Post</span>', $f['post_text']) . $tab('facebook', self::net_badge('facebook'), $f['fb_text']) . $tab('instagram', self::net_badge('instagram'), $f['ig_text']) . $tab('x', self::net_badge('x'), $f['tweet_text']) . '</div>'
+            . $pane('linkedin', 'post_text', '<span class="nt-one">Texto para LinkedIn</span><span class="nt-all">Post · LinkedIn, Facebook e Instagram</span>', 3000, $f['post_text'])
+            . $pane('facebook', 'fb_text', 'Texto para Facebook', 63206, $f['fb_text'], '<small class="muted">Vacío: se usa el de LinkedIn.</small>')
+            . $pane('instagram', 'ig_text', 'Texto para Instagram', 2200, $f['ig_text'], '<small class="muted">En Instagram los enlaces no se pueden pulsar: la IA no los pone. Vacío: se usa el de LinkedIn.</small>')
+            . $pane('x', 'tweet_text', 'Tweet · X <span class="muted">(para copiar)</span>', 280, $f['tweet_text'], '<small>El panel no publica en X: copia el tweet y pégalo allí. Los enlaces cuentan como 23 caracteres.</small>', true)
             . '</div>';
 
         // Imagen con IA: rellena el enlace de la foto sin recargar la página
@@ -586,7 +609,7 @@ class Admin
         // Pedir cambios a ChatGPT sobre los textos actuales (incluidas las ediciones a mano)
         if ($hasTexts) {
             $targets = '';
-            foreach (array('both' => 'El post y el tweet', 'post' => 'Solo el post', 'tweet' => 'Solo el tweet') as $k => $l) {
+            foreach (array('both' => 'Todos los textos', 'post' => 'LinkedIn, Facebook e Instagram', 'tweet' => 'Solo el tweet') as $k => $l) {
                 $targets .= '<option value="' . $k . '"' . ($f['target'] === $k ? ' selected' : '') . '>' . $l . '</option>';
             }
             $body .= '<div class="revise"><label for="changes">💬 Pedir cambios a ChatGPT</label>'
@@ -609,12 +632,24 @@ class Admin
             . '<div class="savebar publish-bar">'
             . '<div class="schedule-box"><label for="when">📅 Programar para</label>'
             . '<input id="when" type="datetime-local" name="when" value="' . self::h($f['when']) . '" min="' . date('Y-m-d\TH:i', time() + 120) . '" max="' . date('Y-m-d\TH:i', time() + 365 * 86400) . '">'
-            . '<button class="btn btn-secondary" name="action" value="schedule" data-requires="when" data-requires-msg="Elige la fecha y la hora" data-busy="Programando la publicación…"' . ($f['post_text'] !== '' ? '' : ' disabled') . '>Programar</button>'
+            . '<button class="btn btn-secondary" name="action" value="schedule" data-requires="when" data-requires-msg="Elige la fecha y la hora" data-busy="Programando la publicación…"' . ($canPublish ? '' : ' disabled') . '>Programar</button>'
             . '<small class="muted">Hora de ' . self::h(date_default_timezone_get()) . '</small></div>'
-            . '<button class="btn btn-primary btn-lg" name="action" value="publish" data-busy="Publicando en las redes sociales…" data-confirm="¿Publicar ahora en las redes seleccionadas?"' . ($f['post_text'] !== '' ? '' : ' disabled') . '>🚀 Publicar ahora</button></div>'
-            . '</div></form>';
+            . '<button class="btn btn-primary btn-lg" name="action" value="publish" data-busy="Publicando en las redes sociales…" data-confirm="¿Publicar ahora en las redes seleccionadas?"' . ($canPublish ? '' : ' disabled') . '>🚀 Publicar ahora</button></div>'
+            . '</div></div>' . self::linkedin_preview($f) . '</div></form>';
 
         self::layout('Publicar', 'Comparte una noticia de Bezares en LinkedIn, Facebook e Instagram', $body);
+    }
+
+    /** Los textos propios de Facebook e Instagram de una publicación (si los tiene), para verla. */
+    private static function net_texts(array $p)
+    {
+        $o = '';
+        foreach (json_decode((string) (isset($p['texts']) ? $p['texts'] : ''), true) ?: array() as $net => $text) {
+            if (is_string($text) && trim($text) !== '') {
+                $o .= '<div class="label">' . self::h(Social::label($net)) . '</div><div class="src">' . nl2br(self::h($text)) . '</div>';
+            }
+        }
+        return $o;
     }
 
     /**
@@ -625,7 +660,7 @@ class Admin
     {
         $host = $f['news_url'] !== '' ? preg_replace('/^www\./', '', (string) parse_url($f['news_url'], PHP_URL_HOST)) : '';
         $img = $f['photo'] !== '' && stripos($f['photo'], 'https://') === 0;
-        return '<div class="card preview-card"><h2>👁 Vista previa <span class="muted">· así se verá en LinkedIn</span></h2>'
+        return '<div class="card preview-card"><h2>👁 Vista previa <span class="muted" id="lip-net">· así se verá en LinkedIn</span></h2>'
             . '<div class="lip" id="li-preview" data-title="' . self::h($f['title']) . '">'
             . '<div class="lip-head"><img class="lip-avatar" src="/brand/bezares-social-icon.svg" alt="" width="48" height="48">'
             . '<div class="lip-who"><b>Bezares S.A.</b><span>Página de empresa</span><span>Ahora · 🌐</span></div><span class="lip-follow">+ Seguir</span></div>'
@@ -884,7 +919,7 @@ class Admin
                 $detail = '<div class="pub-detail">'
                     . ($pub['news_url'] ? '<p>📰 <a href="' . self::h(safe_url($pub['news_url'])) . '" target="_blank" rel="noopener noreferrer">' . self::h($pub['news_url']) . '</a></p>' : '')
                     . ($pub['post_text'] !== '' ? '<div class="label">Post</div><div class="src">' . nl2br(self::h($pub['post_text'])) . '</div>' : '')
-                    . ($pub['tweet_text'] !== '' ? '<div class="label">Tweet</div><div class="src">' . nl2br(self::h($pub['tweet_text'])) . '</div>' : '')
+                    . self::net_texts($pub) . ($pub['tweet_text'] !== '' ? '<div class="label">Tweet</div><div class="src">' . nl2br(self::h($pub['tweet_text'])) . '</div>' : '')
                     . self::metrics_detail($nets) . '</div>';
                 $rows .= '<tr><td class="nowrap">' . date('d/m/Y', (int) $pub['created_at']) . '<br><small class="muted">' . date('H:i', (int) $pub['created_at']) . '</small></td>'
                     . '<td class="pub-title"><details><summary>' . self::h($pub['title'] ?: '(sin título)') . '</summary>' . $detail . '</details></td>'
@@ -1076,7 +1111,7 @@ class Admin
             . ($p['news_url'] ? '<p>📰 <a href="' . self::h(safe_url($p['news_url'])) . '" target="_blank" rel="noopener noreferrer">' . self::h($p['news_url']) . '</a></p>' : '')
             . ($p['image_url'] && stripos($p['image_url'], 'https://') === 0 ? '<img class="thumb" src="' . self::h($p['image_url']) . '" alt="" loading="lazy">' : '')
             . ($p['post_text'] !== '' ? '<div class="label">Post</div><div class="src">' . nl2br(self::h($p['post_text'])) . '</div>' : '')
-            . ($p['tweet_text'] !== '' ? '<div class="label">Tweet</div><div class="src">' . nl2br(self::h($p['tweet_text'])) . '</div>' : '')
+            . self::net_texts($p) . ($p['tweet_text'] !== '' ? '<div class="label">Tweet</div><div class="src">' . nl2br(self::h($p['tweet_text'])) . '</div>' : '')
             . $extra . '</div></details>';
     }
 
@@ -1110,8 +1145,8 @@ class Admin
         $args = array();
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_\\') . '%';
-            $where .= ' AND (p.title LIKE ? OR p.post_text LIKE ? OR p.tweet_text LIKE ? OR p.news_url LIKE ?)';
-            array_push($args, $like, $like, $like, $like);
+            $where .= ' AND (p.title LIKE ? OR p.post_text LIKE ? OR p.tweet_text LIKE ? OR p.texts LIKE ? OR p.news_url LIKE ?)';
+            array_push($args, $like, $like, $like, $like, $like);
         }
         if ($net !== '') {
             $where .= ' AND EXISTS (SELECT 1 FROM posts po WHERE po.publication_id = p.id AND po.network = ?)';
@@ -1278,6 +1313,9 @@ class Admin
         $img = preg_match('#^https://#i', (string) $p['image_url']) ? '<div class="pt-img"><img src="' . self::h($p['image_url']) . '" alt="" loading="lazy"></div>' : '<div class="pt-img pt-noimg" aria-hidden="true">📰</div>';
         $title = trim((string) $p['title']) !== '' ? $p['title'] : mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $p['post_text'])), 0, 80, '…');
         $text = mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $p['post_text'])), 0, 150, '…');
+        if ($text === '' && ($own = json_decode((string) (isset($p['texts']) ? $p['texts'] : ''), true))) { // solo con los textos de Facebook o Instagram
+            $text = mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) reset($own))), 0, 150, '…');
+        }
         return '<article class="card co-tile pt-tile">' . $img
             . '<div><small class="muted">' . date('d/m/Y H:i', (int) $p['created_at']) . ' · ' . self::h($p['author'] ?: '—') . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>'
             . '<h2 class="co-name">' . (preg_match('#^https?://#i', (string) $p['news_url']) ? '<a href="' . self::h($p['news_url']) . '" target="_blank" rel="noopener">' . self::h($title) . '</a>' : self::h($title)) . '</h2>'
