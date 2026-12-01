@@ -5,6 +5,7 @@
  *  - Busca respuestas y menciones nuevas (Facebook e Instagram cada 30 minutos, LinkedIn cada hora).
  *  - Una vez al día, borra las publicaciones más antiguas que el plazo de Configuración → General.
  *  - Cada 6 horas, actualiza las estadísticas de los últimos 90 días y los seguidores.
+ *  - Cada 2 horas, lee las publicaciones de las cuentas de «Siguiendo».
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -37,6 +38,7 @@ if ($new) {
     echo date('c') . " $new menciones nuevas\n";
 }
 Followers::run_due();
+Following::run_due();
 if ((int) kv_get('metrics_last') < time() - 6 * 3600) {
     kv_set('metrics_last', time());
     list($ok, $fail) = Publisher::refresh_metrics(time() - 90 * 86400, 300);

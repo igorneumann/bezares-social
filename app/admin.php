@@ -224,6 +224,9 @@ class Admin
             case 'menciones':
                 self::mentions_page($method, $me);
                 break;
+            case 'siguiendo':
+                self::following_page($method);
+                break;
             case 'estadisticas':
                 self::stats_page($method);
                 break;
@@ -313,8 +316,8 @@ class Admin
         $cur = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
         $cur = $cur === '' ? 'publicar' : explode('/', $cur)[0];
         $items = Auth::is_admin($me)
-            ? array('publicar' => '✍️  Publicar', 'publicaciones' => '📰  Publicaciones', 'programadas' => '🗓  Programadas', 'respuestas' => '💬  Respuestas', 'menciones' => '<span class="nav-at" aria-hidden="true">@</span>  Menciones', 'estadisticas' => '📊  Estadísticas', 'configuracion' => '⚙️  Configuración', 'usuarios' => '👥  Usuarios')
-            : array('publicar' => '✍️  Publicar', 'publicaciones' => '📰  Publicaciones', 'programadas' => '🗓  Programadas', 'respuestas' => '💬  Respuestas', 'menciones' => '<span class="nav-at" aria-hidden="true">@</span>  Menciones', 'estadisticas' => '📊  Estadísticas', 'usuarios' => '👤  Mi cuenta');
+            ? array('publicar' => '✍️  Publicar', 'publicaciones' => '📰  Publicaciones', 'programadas' => '🗓  Programadas', 'respuestas' => '💬  Respuestas', 'menciones' => '<span class="nav-at" aria-hidden="true">@</span>  Menciones', 'siguiendo' => '👀  Siguiendo', 'estadisticas' => '📊  Estadísticas', 'configuracion' => '⚙️  Configuración', 'usuarios' => '👥  Usuarios')
+            : array('publicar' => '✍️  Publicar', 'publicaciones' => '📰  Publicaciones', 'programadas' => '🗓  Programadas', 'respuestas' => '💬  Respuestas', 'menciones' => '<span class="nav-at" aria-hidden="true">@</span>  Menciones', 'siguiendo' => '👀  Siguiendo', 'estadisticas' => '📊  Estadísticas', 'usuarios' => '👤  Mi cuenta');
         $badges = array('respuestas' => Comments::unread(), 'menciones' => Mentions::unread());
         $nav = '';
         foreach ($items as $k => $l) {
@@ -1657,6 +1660,120 @@ class Admin
                 : '<button type="button" class="btn btn-secondary" disabled title="Desactivado para LinkedIn: un administrador puede activarlo en Configuración → LinkedIn">✨ Generar con IA</button>')
             . '<button class="btn btn-primary" name="action" value="reply" data-requires="t' . $id . '" data-requires-msg="Escribe el comentario" data-busy="Publicando el comentario…" data-confirm="¿Publicar este comentario en ' . self::h(Social::label($m['network'])) . '? Será público.">Comentar</button>'
             . '</div></form></details></div>';
+    }
+
+    /* ================================================================ SIGUIENDO */
+
+    private static function following_page($method)
+    {
+        $acc = isset($_GET['cuenta']) && is_string($_GET['cuenta']) ? (int) $_GET['cuenta'] : 0;
+        if ($method === 'POST') {
+            self::check_csrf();
+            $acc = (int) self::post('cuenta');
+            try {
+                switch (self::post('action')) {
+                    case 'add':
+                        $acc = Following::add(self::post('network'), self::post('handle'));
+                        self::flash('Cuenta añadida.');
+                        break;
+                    case 'remove':
+                        Following::remove((int) self::post('id'));
+                        $acc = 0;
+                        self::flash('Cuenta quitada de la lista.');
+                        break;
+                    case 'refresh':
+                        $n = Following::refresh_manual();
+                        self::flash($n ? ($n === 1 ? '1 publicación nueva.' : $n . ' publicaciones nuevas.') : 'No hay publicaciones nuevas.');
+                        break;
+                }
+            } catch (AppError $e) {
+                self::flash($e->getMessage(), true);
+            }
+            self::redirect('/siguiendo' . ($acc ? '?cuenta=' . $acc : ''));
+        }
+
+        $accounts = Following::accounts();
+        $current = null;
+        foreach ($accounts as $a) {
+            if ((int) $a['id'] === $acc) {
+                $current = $a;
+            }
+        }
+        if (!$current) {
+            $acc = 0;
+        }
+        $url = function ($cuenta, $pag = 1) {
+            return '/siguiendo' . ($cuenta || $pag > 1 ? '?' . http_build_query(array_filter(array('cuenta' => $cuenta, 'pag' => $pag > 1 ? $pag : 0))) : '');
+        };
+
+        // Panel de cuentas
+        $total = 0;
+        $list = '';
+        foreach ($accounts as $a) {
+            $total += (int) $a['n'];
+            $li = $a['network'] === 'linkedin';
+            $list .= '<div class="fw-acc' . ((int) $a['id'] === $acc ? ' on' : '') . '">'
+                . '<a href="' . self::h($url((int) $a['id'])) . '" title="' . self::h($a['error'] !== '' ? $a['error'] : Following::profile_url($a)) . '">'
+                . '<span class="net net-' . $a['network'] . '" title="' . self::h(Following::NETS[$a['network']]) . '">' . array('instagram' => 'IG', 'facebook' => 'FB', 'linkedin' => 'in')[$a['network']] . '</span>'
+                . ' <span class="fw-name">' . self::h($a['name']) . '</span>'
+                . ($a['error'] !== '' ? ' <span class="worse" aria-label="error">⚠</span>' : ($li ? ' <span class="muted">↗</span>' : ' <span class="muted">' . (int) $a['n'] . '</span>')) . '</a>'
+                . '<form method="post" action="/siguiendo" class="inline">' . self::csrf_field() . '<input type="hidden" name="id" value="' . (int) $a['id'] . '">'
+                . '<button class="fw-x" name="action" value="remove" aria-label="Quitar" title="Quitar de la lista" data-confirm="¿Quitar ' . self::h($a['name']) . ' de la lista? Se borran sus publicaciones guardadas.">✕</button></form></div>';
+        }
+        $nets = '';
+        foreach (Following::NETS as $k => $l) {
+            $nets .= '<option value="' . $k . '">' . self::h($l) . '</option>';
+        }
+        $side = '<div class="card fw-side"><div class="label">Cuentas</div>'
+            . '<div class="fw-acc' . ($acc === 0 ? ' on' : '') . '"><a href="/siguiendo"><b>Todas</b> <span class="muted">' . $total . '</span></a></div>'
+            . ($list !== '' ? $list : '<p class="muted">Todavía no sigues ninguna cuenta.</p>')
+            . '<form method="post" action="/siguiendo" class="fw-add">' . self::csrf_field()
+            . '<div class="label">+ Añadir cuenta</div><select name="network" aria-label="Red">' . $nets . '</select>'
+            . '<input type="text" name="handle" required maxlength="300" placeholder="@usuario o enlace" aria-label="Usuario o enlace de la cuenta">'
+            . '<button class="btn btn-secondary btn-sm" name="action" value="add" data-busy="Leyendo la cuenta…">Añadir</button></form></div>';
+
+        // Publicaciones
+        $per = 30;
+        $page = max(1, isset($_GET['pag']) && is_string($_GET['pag']) ? (int) $_GET['pag'] : 1);
+        $main = '';
+        if ($current && $current['network'] === 'linkedin') {
+            $main = '<div class="card empty">LinkedIn no permite leer las publicaciones de empresas que no administras.<br><br>'
+                . '<a class="btn btn-secondary" href="' . self::h(Following::profile_url($current)) . '" target="_blank" rel="noopener noreferrer">Abrir la página de ' . self::h($current['name']) . ' ↗</a></div>';
+        } else {
+            if ($current && $current['error'] !== '') {
+                $main .= self::alert($current['name'] . ': ' . $current['error'], true);
+            }
+            $res = Following::listing($acc, $page, $per);
+            $pages = max(1, (int) ceil($res['total'] / $per));
+            $rows = '';
+            foreach ($res['rows'] as $p) {
+                $img = $p['image'] !== '' && stripos($p['image'], 'https://') === 0;
+                $text = trim(preg_replace('/\s+/u', ' ', $p['body']));
+                $stats = ($p['likes'] !== null ? ' · ♥ ' . self::num($p['likes']) : '') . ($p['comments'] !== null ? ' · 💬 ' . self::num($p['comments']) : '');
+                $link = safe_url($p['url']);
+                $rows .= '<div class="fw-post">'
+                    . ($img ? '<img src="' . self::h($p['image']) . '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="fw-noimg"></span>')
+                    . '<div class="fw-body"><div class="fw-text">' . self::net_badge($p['network']) . ' ' . ($text !== '' ? self::h(mb_substr($text, 0, 400)) : '<span class="muted">Sin texto</span>') . '</div>'
+                    . '<span class="muted">' . self::h($p['name']) . ' · ' . date('d/m/Y H:i', (int) $p['created_at']) . $stats . '</span></div>'
+                    . ($link !== '' ? '<a class="fw-open" href="' . self::h($link) . '" target="_blank" rel="noopener noreferrer" title="Abrir en la red" aria-label="Abrir en la red">↗</a>' : '')
+                    . '</div>';
+            }
+            $main .= $rows !== '' ? '<div class="card fw-list">' . $rows . '</div>'
+                : '<div class="card empty">' . ($accounts ? 'No hay publicaciones de los últimos ' . Following::KEEP_DAYS . ' días.' : 'Añade a la izquierda las cuentas que quieres seguir.') . '</div>';
+            if ($pages > 1) {
+                $main .= '<div class="pager">' . ($page > 1 ? '<a class="btn btn-secondary btn-sm" href="' . self::h($url($acc, $page - 1)) . '">← Más recientes</a>' : '')
+                    . '<span class="muted">Página ' . $page . ' de ' . $pages . '</span>'
+                    . ($page < $pages ? '<a class="btn btn-secondary btn-sm" href="' . self::h($url($acc, $page + 1)) . '">Más antiguas →</a>' : '') . '</div>';
+            }
+        }
+
+        $head = '<div class="head-actions"><form method="post" action="/siguiendo" class="inline" data-busy-form>' . self::csrf_field()
+            . '<input type="hidden" name="cuenta" value="' . $acc . '"><button class="btn btn-primary" name="action" value="refresh" data-busy="Buscando publicaciones nuevas…">🔄 Buscar publicaciones nuevas</button></form></div>';
+        $body = '<div class="fw-grid">' . $side . '<div>' . $main . '</div></div>'
+            . '<p class="muted">Ninguna red da la lista de las cuentas que sigue tu página, así que se eligen aquí. Instagram: cuentas profesionales (empresa o creador). '
+            . 'Facebook: páginas públicas; Meta exige aprobar «Page Public Content Access» en la revisión de la app. LinkedIn no permite leer publicaciones de otras empresas: solo se guarda el enlace. '
+            . 'Se buscan publicaciones nuevas cada 2 horas y se guardan ' . Following::KEEP_DAYS . ' días.</p>';
+        self::layout('Siguiendo', 'Publicaciones recientes de las cuentas que sigues', $body, $head);
     }
 
     /* ================================================================ PROGRAMADAS */

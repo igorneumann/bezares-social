@@ -56,7 +56,7 @@ class DB
         self::exec('UPDATE `' . $table . '` SET ' . $set . ' WHERE ' . $w, array_merge(array_values($data), array_values($where)));
     }
 
-    const SCHEMA_VERSION = '12';
+    const SCHEMA_VERSION = '13';
 
     /** Crea las tablas si la versión guardada no es la actual. */
     public static function ensure_schema()
@@ -176,6 +176,31 @@ class DB
               total INT UNSIGNED NULL,
               gained INT UNSIGNED NULL,
               PRIMARY KEY (network, day)
+            ) $e",
+            // «Siguiendo»: cuentas elegidas a mano y sus publicaciones recientes (se guardan 30 días).
+            "CREATE TABLE IF NOT EXISTS follows (
+              id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              network VARCHAR(20) NOT NULL,
+              handle VARCHAR(120) NOT NULL,
+              name VARCHAR(190) NOT NULL DEFAULT '',
+              error VARCHAR(400) NOT NULL DEFAULT '',
+              created_at INT NOT NULL DEFAULT 0,
+              fetched_at INT NOT NULL DEFAULT 0,
+              UNIQUE KEY net_handle (network, handle)
+            ) $e",
+            "CREATE TABLE IF NOT EXISTS follow_posts (
+              id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              follow_id INT UNSIGNED NOT NULL,
+              ext_id VARCHAR(80) NOT NULL,
+              body TEXT NOT NULL,
+              image VARCHAR(1000) NOT NULL DEFAULT '',
+              url VARCHAR(1000) NOT NULL DEFAULT '',
+              created_at INT NOT NULL DEFAULT 0,
+              likes INT UNSIGNED NULL,
+              comments INT UNSIGNED NULL,
+              fetched_at INT NOT NULL DEFAULT 0,
+              UNIQUE KEY follow_ext (follow_id, ext_id),
+              KEY created_at (created_at)
             ) $e",
             "CREATE TABLE IF NOT EXISTS rate_limits (
               k CHAR(64) NOT NULL PRIMARY KEY,

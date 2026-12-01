@@ -136,6 +136,8 @@ class Guides
             . '<li>Comprueba la caducidad: pega ese token en el ' . self::a('https://developers.facebook.com/tools/debug/accesstoken/', 'depurador de tokens') . '. Debe indicar tipo <b>Page</b>, los permisos del paso 2 y, si es permanente, <b>Expires: Never</b>.</li>'
             . '<li>Pulsa <b>Guardar y probar conexión</b>. La prueba lee la página, pero no publica: haz después una publicación real.</li></ol>'
 
+            . '<h3>6. Siguiendo (opcional)</h3><p>Para leer en «Siguiendo» páginas de Facebook que no administras, Meta exige la función <b>Page Public Content Access</b>: solicítala en la app (Revisión de la app → Permisos y funciones). Necesita la verificación de la empresa y la aprobación de Meta. Sin ella, esas páginas salen con un aviso; las cuentas de Instagram funcionan igual.</p>'
+
             . self::errors(array(
                 'Respuestas da error 10, 200 o 283' => 'El token es anterior a la pestaña Respuestas y no tiene sus permisos. Añádelos (paso 2) y repite los pasos 4 y 5.',
                 'Menciones da error de permiso' => 'Comprueba <code>pages_read_user_content</code>. Meta puede pedir además la función <b>Page Public Content Access</b>, que necesita su revisión.',
@@ -179,6 +181,7 @@ class Guides
             . '<li>Cada publicación necesita una foto en <b>JPG</b>. <b>PNG y WebP no valen</b>: si la imagen destacada de la noticia es PNG, pega el enlace de una versión JPG.</li>'
             . '<li>La foto debe ser pública en internet. Se recomienda menos de 8 MB y proporción entre 4:5 y 1,91:1.</li>'
             . '<li>Hay un límite de publicaciones por API cada 24 horas (Meta indica 100; 50 en el apartado de carruseles). Los enlaces del texto no se pueden pulsar.</li></ul>'
+            . '<h3>Siguiendo</h3><p>Las cuentas que añadas en «Siguiendo» deben ser <b>profesionales</b> (empresa o creador): Instagram no deja leer las personales. No hace falta ningún permiso más.</p>'
 
             . self::errors(array(
                 'No sale instagram_business_account' => 'La cuenta no es profesional, no está vinculada a esa página o falta <code>instagram_basic</code>.',

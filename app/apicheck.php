@@ -247,6 +247,7 @@ class ApiCheck
         $this->probe('Prueba: leer respuestas', 'Comentarios de las publicaciones', $page . '/feed', array('limit' => 1, 'fields' => 'comments.limit(1){id,message}'), $token);
         $this->followers(new FacebookApi());
         $this->probe('Prueba: leer menciones', 'Publicaciones que etiquetan a la página', $page . '/tagged', array('limit' => 1, 'fields' => 'id'), $token);
+        $this->probe('Prueba: Siguiendo', 'Leer páginas públicas que no administras (necesita «Page Public Content Access», aprobado en la revisión de la app)', 'facebook', array('fields' => 'posts.limit(1){id}'), $token);
         if ($this->meta_token($token, self::FACEBOOK, $page, '')) {
             return;
         }
@@ -290,6 +291,7 @@ class ApiCheck
             $this->add('unknown', 'Prueba: leer respuestas', 'No se ha encontrado ninguna publicación con la que probar');
         }
         $this->followers(new InstagramApi());
+        $this->probe('Prueba: Siguiendo', 'Leer cuentas profesionales por su @usuario (Business Discovery)', $ig, array('fields' => Following::ig_fields('instagram', 1)), $token);
         $this->webhook();
         if ($page !== '' && Settings::get('fb_page_token') !== '') {
             $r = MetaGraph::call('GET', $page, array('fields' => 'instagram_business_account'), Settings::get('fb_page_token'), 20);

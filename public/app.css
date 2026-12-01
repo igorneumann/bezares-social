@@ -458,3 +458,25 @@ table.tbl-compact .row-actions .btn{padding:3px 9px;font-size:12px;min-height:0}
   table.m-cmp tr.monthhead td,table.m-cmp td[colspan]{flex:1 1 100%}
   table.m-cmp td:not(.first) br{display:none}table.m-cmp td.first{display:block!important}table.m-cmp td small{margin-left:4px}
 }
+/* Siguiendo: panel de cuentas + lista compacta */
+.fw-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.fw-side{padding:16px;position:sticky;top:16px}
+.fw-side .label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px}
+.fw-acc{display:flex;align-items:center;gap:4px;border-radius:8px}
+.fw-acc a{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 8px;color:var(--text);text-decoration:none;font-size:14px}
+.fw-acc .fw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fw-acc .net{padding:1px 7px;font-size:11px}
+.fw-acc:hover{background:var(--bg)}.fw-acc.on{background:var(--brand-l)}
+.fw-x{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:4px 6px;border-radius:6px;visibility:hidden}
+.fw-acc:hover .fw-x,.fw-x:focus{visibility:visible}.fw-x:hover{color:var(--bad);background:var(--bad-l)}
+.fw-add{display:grid;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.fw-add input,.fw-add select{padding:7px 10px;font-size:14px}
+.fw-list{padding:0;overflow:hidden}
+.fw-post{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.fw-post:last-child{border-bottom:0}
+.fw-post img,.fw-noimg{width:56px;height:56px;flex:none;border-radius:8px;object-fit:cover;background:var(--bg);border:1px solid var(--line)}
+.fw-body{flex:1;min-width:0}
+.fw-text{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px}
+.fw-text .net{padding:1px 7px;font-size:11px;vertical-align:1px}
+.fw-open{flex:none;text-decoration:none;font-size:18px;padding:4px 8px;border-radius:8px}.fw-open:hover{background:var(--bg)}
+@media (max-width:900px){.fw-grid{grid-template-columns:minmax(0,1fr)}.fw-side{position:static}.fw-x{visibility:visible}}
