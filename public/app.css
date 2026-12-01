@@ -480,3 +480,47 @@ table.tbl-compact .row-actions .btn{padding:3px 9px;font-size:12px;min-height:0}
 .fw-text .net{padding:1px 7px;font-size:11px;vertical-align:1px}
 .fw-open{flex:none;text-decoration:none;font-size:18px;padding:4px 8px;border-radius:8px}.fw-open:hover{background:var(--bg)}
 @media (max-width:900px){.fw-grid{grid-template-columns:minmax(0,1fr)}.fw-side{position:static}.fw-x{visibility:visible}}
+/* ===== Pantallas grandes (≥1700 px): contenido centrado, más ancho y algo mayor en 1440p/4K ===== */
+@media (min-width:1700px){
+  .main{max-width:1480px;margin:0 auto;padding:32px 40px 64px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .thread-grid{gap:20px}
+}
+@media (min-width:2200px){
+  /* zoom escala todo por igual (textos, márgenes, iconos), como si el navegador estuviera al 115 % */
+  html{zoom:1.15}
+  .side{height:calc(100vh / 1.15)}
+  .layout,.auth{min-height:calc(100vh / 1.15)}
+  .dlg{max-height:calc(100vh / 1.15 - 48px)}
+  .preview-card{max-height:calc(100vh / 1.15 - 32px)}
+  .main{max-width:1600px}
+}
+@media (min-width:3000px){
+  html{zoom:1.35}
+  .side{height:calc(100vh / 1.35)}
+  .layout,.auth{min-height:calc(100vh / 1.35)}
+  .dlg{max-height:calc(100vh / 1.35 - 48px)}
+  .preview-card{max-height:calc(100vh / 1.35 - 32px)}
+}
+
+/* ===== Fluidez ===== */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+/* Cambio de página suave (Chrome, Edge y Safari recientes): el menú se queda quieto y el contenido aparece con un fundido. */
+@view-transition{navigation:auto}
+.side{view-transition-name:side}
+::view-transition-old(root){animation:bzs-out .14s ease-in both}
+::view-transition-new(root){animation:bzs-in .22s ease-out both}
+@keyframes bzs-out{to{opacity:0}}
+@keyframes bzs-in{from{opacity:0;transform:translateY(6px)}}
+.card,.kpi{transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(16,24,40,.06),0 10px 24px rgba(16,24,40,.09)}
+.nav .btn{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.busy:not([hidden]){animation:bzs-fade .18s ease-out}
+@keyframes bzs-fade{from{opacity:0}}
+.alert{animation:bzs-in .25s ease-out}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  @view-transition{navigation:none}
+  *,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
