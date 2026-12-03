@@ -1248,7 +1248,7 @@ class Admin
                 foreach ($items as list($p, $mine, $views, $inter)) {
                     $rows .= '<tr><td class="nowrap">' . date('d/m/Y', (int) $p['created_at']) . '<br><small class="muted">' . date('H:i', (int) $p['created_at']) . '</small></td>'
                         . '<td class="pub-title">' . self::pub_detail($p, self::metrics_detail($mine))
-                        . '<small class="muted">' . ($p['status'] === 'external' ? 'Publicada fuera del panel' : 'Por ' . self::h($p['author'] ?: '—')) . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>' . ($p['status'] === 'failed' ? ' <span class="badge b-bad">' . self::h(Publisher::STATUS['failed']) . '</span>' : '') . '</td>'
+                        . '<small class="muted">' . ($p['status'] === 'external' ? 'Publicada fuera del panel' : '<img class="pt-app-ico" src="/brand/bezares-social-icon.svg" alt="Bezares Social" title="Publicada desde Bezares Social" width="14" height="14"> Por ' . self::h($p['author'] ?: '—')) . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>' . ($p['status'] === 'failed' ? ' <span class="badge b-bad">' . self::h(Publisher::STATUS['failed']) . '</span>' : '') . '</td>'
                         . '<td>' . self::net_results($mine) . '</td>'
                         . '<td>' . self::num($views) . '</td><td class="total">' . self::num($inter) . '</td></tr>';
                 }
@@ -1363,6 +1363,11 @@ class Admin
     private static function pub_tile(array $p, array $mine, $views, $inter)
     {
         $img = preg_match('#^https://#i', (string) $p['image_url']) ? '<div class="pt-img"><img src="' . self::h($p['image_url']) . '" alt="" loading="lazy"></div>' : '<div class="pt-img pt-noimg" aria-hidden="true">📰</div>';
+        // Sello en lo publicado desde el panel (lo traído de las redes no lo lleva)
+        if ($p['status'] !== 'external') {
+            $img = preg_replace('/^(<div class="pt-img[^"]*")( aria-hidden="true")?>/', '$1>', $img, 1);
+            $img = substr_replace($img, '<span class="pt-app" title="Publicada desde Bezares Social"><img src="/brand/bezares-social-icon.svg" alt="" width="16" height="16">Bezares Social</span>', strpos($img, '>') + 1, 0);
+        }
         $title = trim((string) $p['title']) !== '' ? $p['title'] : mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $p['post_text'])), 0, 80, '…');
         $text = mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $p['post_text'])), 0, 150, '…');
         if ($text === '' && ($own = json_decode((string) (isset($p['texts']) ? $p['texts'] : ''), true))) { // solo con los textos de Facebook o Instagram

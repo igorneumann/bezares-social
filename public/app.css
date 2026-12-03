@@ -537,3 +537,8 @@ html{scroll-behavior:smooth}
 .pub-clear{color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:8px}.pub-clear:hover{background:var(--bg);color:var(--text)}
 .pub-sync{padding:7px 11px}
 @media (max-width:700px){.pub-bar h1{flex-basis:100%}.pub-filter{flex-basis:100%}}
+/* Publicaciones: sello en lo publicado desde el panel */
+.pt-img{position:relative}
+.pt-app{position:absolute;top:8px;left:8px;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--brand);font-size:12px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(16,24,40,.18)}
+.pt-app img{width:16px;height:16px;border-radius:4px;display:block}
+.pt-app-ico{width:14px;height:14px;border-radius:3px;vertical-align:-2px}
