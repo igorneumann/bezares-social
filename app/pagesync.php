@@ -62,6 +62,12 @@ class PageSync
         foreach ($items as $p) {
             $n += self::import($p);
         }
+        // Las recién traídas (y las que aún no tengan) reciben sus estadísticas ya, sin esperar a la actualización del cron.
+        try {
+            Publisher::refresh_metrics(0, 150, true);
+        } catch (Exception $e) {
+            log_error('Estadísticas de las publicaciones traídas: ' . $e->getMessage());
+        }
         return $n;
     }
 

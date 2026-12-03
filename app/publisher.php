@@ -302,10 +302,11 @@ class Publisher
     }
 
     /** Actualiza las estadísticas de las publicaciones correctas desde $since (máx. $limit envíos). */
-    public static function refresh_metrics($since, $limit = 150)
+    /** $onlyNew: solo los envíos que todavía no tienen estadísticas (p. ej. los recién traídos de las redes). */
+    public static function refresh_metrics($since, $limit = 150, $onlyNew = false)
     {
         @set_time_limit(300);
-        $rows = DB::rows("SELECT * FROM posts WHERE status = 'ok' AND ext_id <> '' AND network <> 'x' AND created_at >= ? ORDER BY metrics_at ASC LIMIT " . (int) $limit, array((int) $since));
+        $rows = DB::rows("SELECT * FROM posts WHERE status = 'ok' AND ext_id <> '' " . ($onlyNew ? 'AND metrics_at = 0 ' : '') . "AND network <> 'x' AND created_at >= ? ORDER BY metrics_at ASC LIMIT " . (int) $limit, array((int) $since));
         $ok = 0;
         $fail = 0;
         $linkedin = array('shares' => array(), 'ugc' => array());
