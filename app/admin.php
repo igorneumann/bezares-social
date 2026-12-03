@@ -1266,21 +1266,21 @@ class Admin
         $filtered = $q !== '' || $net !== '';
         $vq = $tab === 'publicadas' ? array() : array('v' => $tab);
         // Selector de red: «Todas» o una sola
-        // Cabecera compacta en una sola barra: título, estado, red (desplegable), búsqueda y «Traer de las redes»
+        // Barra compacta bajo la cabecera normal: estado, red (desplegable) y búsqueda
         $opts = '';
         foreach (array('' => 'Todas') + Social::NETWORKS as $k => $l) {
             $opts .= '<option value="' . $k . '"' . ($k === $net ? ' selected' : '') . '>Red: ' . self::h($l) . '</option>';
         }
         $back = $_SERVER['QUERY_STRING'] ?? '';
-        $body = '<div class="pub-bar"><h1>Publicaciones</h1>' . self::pub_tabs($tab)
+        $body = '<div class="pub-bar">' . self::pub_tabs($tab)
             . '<form method="get" action="/publicaciones" class="pub-filter" role="search" data-autosubmit>'
             . ($vq ? '<input type="hidden" name="v" value="' . self::h($tab) . '">' : '')
             . '<select name="red" aria-label="Red">' . $opts . '</select>'
             . '<span class="pub-search"><span aria-hidden="true">🔍</span><input type="search" name="q" value="' . self::h($q) . '" placeholder="Buscar…" aria-label="Buscar por título, texto o enlace"></span>'
-            . ($filtered ? '<a class="pub-clear" href="/publicaciones' . ($vq ? '?' . self::h(http_build_query($vq)) : '') . '" title="Quitar filtros" aria-label="Quitar filtros">✕</a>' : '') . '</form>'
-            . '<form method="post" action="/publicaciones" class="inline" data-busy-form>' . self::csrf_field()
+            . ($filtered ? '<a class="pub-clear" href="/publicaciones' . ($vq ? '?' . self::h(http_build_query($vq)) : '') . '" title="Quitar filtros" aria-label="Quitar filtros">✕</a>' : '') . '</form></div>';
+        $head = '<div class="head-actions"><form method="post" action="/publicaciones" class="inline" data-busy-form>' . self::csrf_field()
             . '<input type="hidden" name="back" value="' . self::h($back !== '' ? '?' . $back : '') . '">'
-            . '<button class="btn btn-secondary pub-sync" name="action" value="sync" title="Traer de las redes" aria-label="Traer de las redes" data-busy="Trayendo las publicaciones de las redes…">🔄</button></form></div>';
+            . '<button class="btn btn-secondary" name="action" value="sync" data-busy="Trayendo las publicaciones de las redes…">🔄 Traer de las redes</button></form></div>';
         foreach (Social::NETWORKS as $k => $l) {
             $e = kv_get('pagesync_error:' . $k);
             if ($e) {
@@ -1309,8 +1309,8 @@ class Admin
         $months = Publisher::retention_months();
         $body .= '<p class="muted">' . ($months ? 'Las publicaciones se guardan ' . $months . ($months === 1 ? ' mes' : ' meses') . '; después se borran del panel (no de las redes).' : 'Las publicaciones se guardan siempre.')
             . (Auth::is_admin(self::me()) ? ' <a href="/configuracion?tab=general">Cambiar</a>' : '') . '</p>';
-        $body .= '<p class="muted">También salen las publicaciones de la página hechas fuera del panel (se traen cada 3 horas, o con 🔄). La misma publicación en varias redes se agrupa en una sola ficha.</p>';
-        self::layout('Publicaciones', false, $body);
+        $body .= '<p class="muted">También salen las publicaciones de la página hechas fuera del panel (se traen cada 3 horas, o con «Traer de las redes»). La misma publicación en varias redes se agrupa en una sola ficha.</p>';
+        self::layout('Publicaciones', 'Todas las publicaciones de la página', $body, $head);
     }
 
     /** Pestañas comunes de Programadas y Publicaciones, con su contador. */
