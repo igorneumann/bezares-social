@@ -542,3 +542,23 @@ html{scroll-behavior:smooth}
 .pt-app{position:absolute;top:8px;left:8px;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--brand);font-size:12px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(16,24,40,.18)}
 .pt-app img{width:16px;height:16px;border-radius:4px;display:block}
 .pt-app-ico{width:14px;height:14px;border-radius:3px;vertical-align:-2px}
+/* Siguiendo: vistas de tabla y cuadrícula */
+.fw-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.fw-table{width:100%;border-collapse:collapse}
+.fw-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fw-table td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+.fw-table tr:last-child td{border-bottom:0}
+.fw-table .num{text-align:right;white-space:nowrap}
+.fw-table .fw-thumb{width:64px}
+.fw-table .fw-thumb img,.fw-table .fw-thumb .fw-noimg{width:48px;height:48px;border-radius:8px;object-fit:cover;display:block;background:var(--bg);border:1px solid var(--line)}
+.fw-acc-cell{white-space:nowrap}.fw-acc-cell .net,.fw-card-head .net{padding:1px 7px;font-size:11px}
+.fw-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.fw-card{padding:0;margin:0;overflow:hidden;display:flex;flex-direction:column}
+.fw-card-img{aspect-ratio:4/3;background:var(--bg)}
+.fw-card-img img,.fw-card-img .fw-noimg{width:100%;height:100%;object-fit:cover;display:block;border:0;border-radius:0}
+.fw-card-body{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.fw-card-head{font-size:14px}
+.fw-card-text{margin:0;font-size:14px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fw-card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fw-card-noimg .fw-card-text{-webkit-line-clamp:10;font-size:15px}
+.fw-card-foot .muted{font-size:12px}

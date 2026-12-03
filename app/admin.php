@@ -1777,20 +1777,40 @@ class Admin
             $res = Following::listing($acc, $page, $per);
             $pages = max(1, (int) ceil($res['total'] / $per));
             $rows = '';
+            // Vista: tabla o cuadrícula; se recuerda la última elegida
+            $vista = in_array($_GET['vista'] ?? '', array('tabla', 'cuadricula'), true) ? $_GET['vista'] : (string) ($_SESSION['social_follow_view'] ?? 'tabla');
+            $_SESSION['social_follow_view'] = $vista;
+            $cards = '';
             foreach ($res['rows'] as $p) {
                 $img = $p['image'] !== '' && stripos($p['image'], 'https://') === 0;
                 $text = trim(preg_replace('/\s+/u', ' ', $p['body']));
-                $stats = ($p['likes'] !== null ? ' · ♥ ' . self::num($p['likes']) : '') . ($p['comments'] !== null ? ' · 💬 ' . self::num($p['comments']) : '');
                 $link = safe_url($p['url']);
-                $rows .= '<div class="fw-post">'
-                    . ($img ? '<img src="' . self::h($p['image']) . '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="fw-noimg"></span>')
-                    . '<div class="fw-body"><div class="fw-text">' . self::net_badge($p['network']) . ' ' . ($text !== '' ? self::h(mb_substr($text, 0, 400)) : '<span class="muted">Sin texto</span>') . '</div>'
-                    . '<span class="muted">' . self::h($p['name']) . ' · ' . date('d/m/Y H:i', (int) $p['created_at']) . $stats . '</span></div>'
-                    . ($link !== '' ? '<a class="fw-open" href="' . self::h($link) . '" target="_blank" rel="noopener noreferrer" title="Abrir en la red" aria-label="Abrir en la red">↗</a>' : '')
-                    . '</div>';
+                $open = $link !== '' ? '<a class="fw-open" href="' . self::h($link) . '" target="_blank" rel="noopener noreferrer" title="Abrir en la red" aria-label="Abrir en la red">↗</a>' : '';
+                $pic = $img ? '<img src="' . self::h($p['image']) . '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="fw-noimg" aria-hidden="true"></span>';
+                $txt = $text !== '' ? self::h(mb_substr($text, 0, 400)) : '<span class="muted">Sin texto</span>';
+                $when = date('d/m/Y H:i', (int) $p['created_at']);
+                if ($vista === 'tabla') {
+                    $rows .= '<tr><td class="fw-thumb">' . $pic . '</td><td class="fw-acc-cell">' . self::net_badge($p['network']) . '<br><b>' . self::h($p['name']) . '</b></td>'
+                        . '<td><div class="fw-text">' . $txt . '</div></td><td class="nowrap">' . $when . '</td>'
+                        . '<td class="num">' . ($p['likes'] !== null ? self::num($p['likes']) : '—') . '</td><td class="num">' . ($p['comments'] !== null ? self::num($p['comments']) : '—') . '</td><td>' . $open . '</td></tr>';
+                } else {
+                    $cards .= '<article class="card fw-card' . ($img ? '' : ' fw-card-noimg') . '">' . ($img ? '<div class="fw-card-img">' . $pic . '</div>' : '') . '<div class="fw-card-body">'
+                        . '<div class="fw-card-head">' . self::net_badge($p['network']) . ' <b>' . self::h($p['name']) . '</b></div>'
+                        . '<p class="fw-card-text">' . $txt . '</p>'
+                        . '<div class="fw-card-foot"><span class="muted">' . $when . ($p['likes'] !== null ? ' · ♥ ' . self::num($p['likes']) : '') . ($p['comments'] !== null ? ' · 💬 ' . self::num($p['comments']) : '') . '</span>' . $open . '</div></div></article>';
+                }
             }
-            $main .= $rows !== '' ? '<div class="card fw-list">' . $rows . '</div>'
-                : '<div class="card empty">' . ($accounts ? 'No hay publicaciones de los últimos ' . Following::KEEP_DAYS . ' días.' : 'Añade a la izquierda las cuentas que quieres seguir.') . '</div>';
+            $sw = '<div class="vswitch" role="group" aria-label="Vista">';
+            foreach (array('cuadricula' => '▦ Cuadrícula', 'tabla' => '☰ Tabla') as $vk => $vv) {
+                $sw .= '<a class="' . ($vk === $vista ? 'on' : '') . '" href="/siguiendo?' . self::h(http_build_query(array_filter(array('cuenta' => $acc, 'vista' => $vk)))) . '"' . ($vk === $vista ? ' aria-current="true"' : '') . '>' . $vv . '</a>';
+            }
+            $sw .= '</div>';
+            if ($rows !== '' || $cards !== '') {
+                $main .= '<div class="fw-head"><b>' . ($res['total'] === 1 ? '1 publicación' : $res['total'] . ' publicaciones') . '</b>' . $sw . '</div>';
+            }
+            $main .= $rows !== '' ? '<div class="card fw-list"><div class="table-wrap"><table class="fw-table"><thead><tr><th></th><th>Cuenta</th><th>Publicación</th><th>Fecha</th><th class="num">Me gusta</th><th class="num">Comentarios</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div></div>'
+                : ($cards !== '' ? '<div class="fw-cards">' . $cards . '</div>'
+                : '<div class="card empty">' . ($accounts ? 'No hay publicaciones de los últimos ' . Following::KEEP_DAYS . ' días.' : 'Añade a la izquierda las cuentas que quieres seguir.') . '</div>');
             if ($pages > 1) {
                 $main .= '<div class="pager">' . ($page > 1 ? '<a class="btn btn-secondary btn-sm" href="' . self::h($url($acc, $page - 1)) . '">← Más recientes</a>' : '')
                     . '<span class="muted">Página ' . $page . ' de ' . $pages . '</span>'
