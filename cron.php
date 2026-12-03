@@ -6,6 +6,7 @@
  *  - Una vez al día, borra las publicaciones más antiguas que el plazo de Configuración → General.
  *  - Cada 6 horas, actualiza las estadísticas de los últimos 90 días y los seguidores.
  *  - Cada 2 horas, lee las publicaciones de las cuentas de «Siguiendo».
+ *  - Cada 3 horas, trae las publicaciones de la página hechas fuera del panel (Publicaciones).
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -39,6 +40,7 @@ if ($new) {
 }
 Followers::run_due();
 Following::run_due();
+PageSync::run_due();
 if ((int) kv_get('metrics_last') < time() - 6 * 3600) {
     kv_set('metrics_last', time());
     list($ok, $fail) = Publisher::refresh_metrics(time() - 90 * 86400, 300);

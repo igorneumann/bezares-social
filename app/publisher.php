@@ -258,7 +258,7 @@ class Publisher
         }
         $cut = strtotime('-' . $months . ' months');
         $ids = array();
-        foreach (DB::rows("SELECT id FROM publications WHERE status IN ('published', 'failed', 'cancelled') AND GREATEST(created_at, scheduled_at) < ? ORDER BY id LIMIT " . (int) $limit, array($cut)) as $r) {
+        foreach (DB::rows("SELECT id FROM publications WHERE status IN ('published', 'failed', 'cancelled', 'external') AND GREATEST(created_at, scheduled_at) < ? ORDER BY id LIMIT " . (int) $limit, array($cut)) as $r) {
             $ids[] = (int) $r['id'];
         }
         if (!$ids) {

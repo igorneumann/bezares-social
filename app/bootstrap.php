@@ -33,6 +33,7 @@ require __DIR__ . '/mentions.php';
 require __DIR__ . '/imagegen.php';
 require __DIR__ . '/followers.php';
 require __DIR__ . '/following.php';
+require __DIR__ . '/pagesync.php';
 require __DIR__ . '/guides.php';
 require __DIR__ . '/apicheck.php';
 

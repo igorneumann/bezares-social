@@ -339,6 +339,33 @@ class LinkedInApi
         return array('text' => (string) $t, 'own' => isset($r['json']['author']) && $r['json']['author'] === $this->org_urn());
     }
 
+    /**
+     * Últimas publicaciones de la página, también las hechas fuera del panel (para Publicaciones).
+     * @return array lista de {id, text, image, url, t}
+     */
+    public function own_posts($limit = 20)
+    {
+        $h = $this->headers();
+        $h['X-RestLi-Method'] = 'FINDER';
+        $r = Http::request('GET', 'https://api.linkedin.com/rest/posts?q=author&author=' . rawurlencode($this->org_urn()) . '&count=' . max(1, min(100, (int) $limit)) . '&sortBy=CREATED', $h, null, 30);
+        if ($r['status'] !== 200 || !isset($r['json']['elements'])) {
+            throw new AppError(Http::err($r));
+        }
+        $out = array();
+        foreach ((array) $r['json']['elements'] as $p) {
+            if (empty($p['id']) || (isset($p['lifecycleState']) && $p['lifecycleState'] !== 'PUBLISHED')) {
+                continue;
+            }
+            $t = isset($p['commentary']) ? (string) $p['commentary'] : '';
+            $t = preg_replace('/@\[([^\]]+)\]\(urn:[^)]+\)/u', '@$1', $t);
+            $t = preg_replace('/\{hashtag\|\\?#\|([^}]+)\}/u', '#$1', (string) $t);
+            $t = preg_replace('/\\([\\|{}@\[\]()<>*_~#])/u', '$1', (string) $t);
+            $ms = isset($p['publishedAt']) ? $p['publishedAt'] : (isset($p['createdAt']) ? $p['createdAt'] : 0);
+            $out[] = array('id' => (string) $p['id'], 'text' => (string) $t, 'image' => '', 'url' => 'https://www.linkedin.com/feed/update/' . $p['id'] . '/', 't' => (int) floor($ms / 1000));
+        }
+        return $out;
+    }
+
     /** Comenta, como la página, una publicación que la menciona. */
     public function reply_mention(array $m, $text)
     {
@@ -681,6 +708,24 @@ class FacebookApi
         return array('id' => $id, 'url' => $url);
     }
 
+    /** Últimas publicaciones de la página, también las hechas fuera del panel. @return array lista de {id, text, image, url, t} */
+    public function own_posts($limit = 25)
+    {
+        $r = MetaGraph::call('GET', Settings::get('fb_page_id') . '/posts', array('limit' => max(1, min(100, (int) $limit)), 'fields' => 'id,message,created_time,permalink_url,full_picture'), $this->token(), 30);
+        if ($r['status'] !== 200 || !isset($r['json']['data'])) {
+            throw new AppError(Http::err($r));
+        }
+        $out = array();
+        foreach ((array) $r['json']['data'] as $p) {
+            if (empty($p['id'])) {
+                continue;
+            }
+            $out[] = array('id' => (string) $p['id'], 'text' => isset($p['message']) ? (string) $p['message'] : '', 'image' => isset($p['full_picture']) ? (string) $p['full_picture'] : '',
+                'url' => isset($p['permalink_url']) ? (string) $p['permalink_url'] : 'https://www.facebook.com/' . $p['id'], 't' => isset($p['created_time']) ? (int) strtotime($p['created_time']) : 0);
+        }
+        return $out;
+    }
+
     public function metrics($id)
     {
         $r = MetaGraph::call('GET', $id, array('fields' => 'shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)'), $this->token(), 20);
@@ -940,6 +985,25 @@ class InstagramApi
             $url = $l['json']['permalink'];
         }
         return array('id' => $id, 'url' => $url);
+    }
+
+    /** Últimas publicaciones de la cuenta, también las hechas fuera del panel. @return array lista de {id, text, image, url, t} */
+    public function own_posts($limit = 25)
+    {
+        $r = MetaGraph::call('GET', Settings::get('ig_user_id') . '/media', array('limit' => max(1, min(100, (int) $limit)), 'fields' => 'id,caption,permalink,timestamp,media_type,media_url,thumbnail_url'), $this->token(), 30);
+        if ($r['status'] !== 200 || !isset($r['json']['data'])) {
+            throw new AppError(Http::err($r));
+        }
+        $out = array();
+        foreach ((array) $r['json']['data'] as $m) {
+            if (empty($m['id'])) {
+                continue;
+            }
+            $img = isset($m['media_type']) && $m['media_type'] === 'VIDEO' ? (isset($m['thumbnail_url']) ? (string) $m['thumbnail_url'] : '') : (isset($m['media_url']) ? (string) $m['media_url'] : '');
+            $out[] = array('id' => (string) $m['id'], 'text' => isset($m['caption']) ? (string) $m['caption'] : '', 'image' => $img,
+                'url' => isset($m['permalink']) ? (string) $m['permalink'] : '', 't' => isset($m['timestamp']) ? (int) strtotime($m['timestamp']) : 0);
+        }
+        return $out;
     }
 
     public function metrics($id)

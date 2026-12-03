@@ -213,7 +213,7 @@ class Admin
                 self::json(ImageGen::status(isset($_GET['id']) && is_string($_GET['id']) ? $_GET['id'] : '', $me['id']));
                 break;
             case 'publicaciones':
-                self::publications_page();
+                self::publications_page($method);
                 break;
             case 'programadas':
                 self::scheduled_page($method);
@@ -1157,17 +1157,30 @@ class Admin
         return $out;
     }
 
-    private static function publications_page()
+    private static function publications_page($method)
     {
         $get = function ($k) {
             return isset($_GET[$k]) && is_string($_GET[$k]) ? $_GET[$k] : '';
         };
+        if ($method === 'POST') {
+            self::check_csrf();
+            if (self::post('action') === 'sync') {
+                try {
+                    $n = PageSync::refresh_manual();
+                    self::flash($n ? ($n === 1 ? '1 publicación nueva de las redes.' : $n . ' publicaciones nuevas de las redes.') : 'No hay publicaciones nuevas en las redes.');
+                } catch (AppError $e) {
+                    self::flash($e->getMessage(), true);
+                }
+            }
+            self::redirect('/publicaciones' . (self::post('back') !== '' && preg_match('#^\?[\w=&%.\-]*$#', self::post('back')) ? self::post('back') : ''));
+        }
         $q = clean_line($get('q'), 100);
         $net = isset(Social::NETWORKS[$get('red')]) ? $get('red') : '';
         $tab = in_array($get('v'), array('fallidas', 'todas'), true) ? $get('v') : 'publicadas';
         $per = 25;
 
-        $where = array('publicadas' => "p.status = 'published'", 'fallidas' => "p.status = 'failed'", 'todas' => "p.status IN ('published', 'failed')")[$tab];
+        // Publicadas y Todas incluyen las hechas fuera del panel (PageSync)
+        $where = array('publicadas' => "p.status IN ('published', 'external')", 'fallidas' => "p.status = 'failed'", 'todas' => "p.status IN ('published', 'failed', 'external')")[$tab];
         $args = array();
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_\\') . '%';
@@ -1235,7 +1248,7 @@ class Admin
                 foreach ($items as list($p, $mine, $views, $inter)) {
                     $rows .= '<tr><td class="nowrap">' . date('d/m/Y', (int) $p['created_at']) . '<br><small class="muted">' . date('H:i', (int) $p['created_at']) . '</small></td>'
                         . '<td class="pub-title">' . self::pub_detail($p, self::metrics_detail($mine))
-                        . '<small class="muted">Por ' . self::h($p['author'] ?: '—') . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>' . ($p['status'] === 'failed' ? ' <span class="badge b-bad">' . self::h(Publisher::STATUS['failed']) . '</span>' : '') . '</td>'
+                        . '<small class="muted">' . ($p['status'] === 'external' ? 'Publicada fuera del panel' : 'Por ' . self::h($p['author'] ?: '—')) . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>' . ($p['status'] === 'failed' ? ' <span class="badge b-bad">' . self::h(Publisher::STATUS['failed']) . '</span>' : '') . '</td>'
                         . '<td>' . self::net_results($mine) . '</td>'
                         . '<td>' . self::num($views) . '</td><td class="total">' . self::num($inter) . '</td></tr>';
                 }
@@ -1250,18 +1263,28 @@ class Admin
             }
         }
 
-        $opts = '<option value="">Todas las redes</option>';
-        foreach (Social::NETWORKS as $k => $l) {
-            $opts .= '<option value="' . $k . '"' . ($k === $net ? ' selected' : '') . '>' . self::h($l) . '</option>';
-        }
         $filtered = $q !== '' || $net !== '';
         $vq = $tab === 'publicadas' ? array() : array('v' => $tab);
-        $body = self::pub_tabs($tab) . '<form method="get" action="/publicaciones" class="card stat-bar">'
+        // Selector de red: «Todas» o una sola
+        $chips = '<nav class="tabs net-tabs" aria-label="Red">';
+        foreach (array('' => 'Todas las redes') + Social::NETWORKS as $k => $l) {
+            $qs = http_build_query(array_filter($vq + array('q' => $q, 'red' => $k)));
+            $chips .= '<a class="btn' . ($k === $net ? ' on' : '') . '" href="/publicaciones' . ($qs !== '' ? '?' . self::h($qs) : '') . '"' . ($k === $net ? ' aria-current="true"' : '') . '>'
+                . ($k !== '' ? '<span class="net-dot net-' . $k . '" aria-hidden="true"></span>' : '') . self::h($l) . '</a>';
+        }
+        $chips .= '</nav>';
+        $body = self::pub_tabs($tab) . $chips . '<form method="get" action="/publicaciones" class="card stat-bar">'
             . ($vq ? '<input type="hidden" name="v" value="' . self::h($tab) . '">' : '')
+            . ($net !== '' ? '<input type="hidden" name="red" value="' . self::h($net) . '">' : '')
             . '<div class="field grow"><label for="q">Buscar</label><input id="q" type="text" name="q" value="' . self::h($q) . '" placeholder="Título, texto o enlace"></div>'
-            . '<div class="field"><label for="red">Red</label><select id="red" name="red">' . $opts . '</select></div>'
             . '<button class="btn btn-secondary">Buscar</button>'
             . ($filtered ? '<a class="btn btn-ghost" href="/publicaciones' . ($vq ? '?' . self::h(http_build_query($vq)) : '') . '">Quitar filtros</a>' : '') . '</form>';
+        foreach (Social::NETWORKS as $k => $l) {
+            $e = kv_get('pagesync_error:' . $k);
+            if ($e) {
+                $body .= self::alert('No se han podido traer las publicaciones de ' . $l . ': ' . $e, true);
+            }
+        }
 
         if (!$pubs) {
             $body .= '<div class="card empty">' . ($filtered ? 'Ninguna publicación coincide con la búsqueda.'
@@ -1284,7 +1307,12 @@ class Admin
         $months = Publisher::retention_months();
         $body .= '<p class="muted">' . ($months ? 'Las publicaciones se guardan ' . $months . ($months === 1 ? ' mes' : ' meses') . '; después se borran del panel (no de las redes).' : 'Las publicaciones se guardan siempre.')
             . (Auth::is_admin(self::me()) ? ' <a href="/configuracion?tab=general">Cambiar</a>' : '') . '</p>';
-        self::layout('Publicaciones', 'Todas las publicaciones anteriores', $body);
+        $back = $_SERVER['QUERY_STRING'] ?? '';
+        $head = '<div class="head-actions"><form method="post" action="/publicaciones" class="inline" data-busy-form>' . self::csrf_field()
+            . '<input type="hidden" name="back" value="' . self::h($back !== '' ? '?' . $back : '') . '">'
+            . '<button class="btn btn-secondary" name="action" value="sync" data-busy="Trayendo las publicaciones de las redes…">🔄 Traer de las redes</button></form></div>';
+        $body .= '<p class="muted">También salen las publicaciones de la página hechas fuera del panel (se traen cada 3 horas). La misma publicación en varias redes se agrupa en una sola ficha.</p>';
+        self::layout('Publicaciones', 'Todas las publicaciones de la página', $body, $head);
     }
 
     /** Pestañas comunes de Programadas y Publicaciones, con su contador. */
@@ -1297,9 +1325,9 @@ class Admin
         $pending = (int) DB::val("SELECT COUNT(*) FROM publications WHERE scheduled_at > 0 AND status IN ('scheduled', 'processing')");
         $tabs = array(
             'programadas' => array('Programadas', '/programadas', $pending),
-            'publicadas'  => array('Publicadas', '/publicaciones', $n['published'] ?? 0),
+            'publicadas'  => array('Publicadas', '/publicaciones', ($n['published'] ?? 0) + ($n['external'] ?? 0)),
             'fallidas'    => array('Fallidas', '/publicaciones?v=fallidas', $n['failed'] ?? 0),
-            'todas'       => array('Todas', '/publicaciones?v=todas', ($n['published'] ?? 0) + ($n['failed'] ?? 0)),
+            'todas'       => array('Todas', '/publicaciones?v=todas', ($n['published'] ?? 0) + ($n['failed'] ?? 0) + ($n['external'] ?? 0)),
         );
         $o = '<div class="tabs">';
         foreach ($tabs as $k => $t) {
@@ -1343,7 +1371,7 @@ class Admin
             $text = mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) reset($own))), 0, 150, '…');
         }
         return '<article class="card co-tile pt-tile">' . $img
-            . '<div><small class="muted">' . date('d/m/Y H:i', (int) $p['created_at']) . ' · ' . self::h($p['author'] ?: '—') . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>'
+            . '<div><small class="muted">' . date('d/m/Y H:i', (int) $p['created_at']) . ' · ' . self::h($p['status'] === 'external' ? 'Fuera del panel' : ($p['author'] ?: '—')) . ((int) $p['scheduled_at'] ? ' · programada' : '') . '</small>'
             . '<h2 class="co-name">' . (preg_match('#^https?://#i', (string) $p['news_url']) ? '<a href="' . self::h($p['news_url']) . '" target="_blank" rel="noopener">' . self::h($title) . '</a>' : self::h($title)) . '</h2>'
             . ($p['status'] === 'failed' ? '<span class="badge b-bad">' . self::h(Publisher::STATUS['failed']) . '</span>' : '') . '</div>'
             . '<p class="mut co-tile-sub">' . self::h($text) . '</p>'

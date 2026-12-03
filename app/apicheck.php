@@ -85,6 +85,12 @@ class ApiCheck
     private function followers($api)
     {
         try {
+            $n = count($api->own_posts(5));
+            $this->add('ok', 'Prueba: publicaciones de la página', $n . ' recientes (también las hechas fuera del panel salen en Publicaciones)');
+        } catch (AppError $e) {
+            $this->add('bad', 'Prueba: publicaciones de la página', $e->getMessage());
+        }
+        try {
             $this->add('ok', 'Prueba: seguidores', 'Total actual: ' . $api->followers());
         } catch (AppError $e) {
             $this->add('bad', 'Prueba: seguidores', $e->getMessage());
