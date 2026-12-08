@@ -562,3 +562,92 @@ html{scroll-behavior:smooth}
 .fw-card-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .fw-card-noimg .fw-card-text{-webkit-line-clamp:10;font-size:15px}
 .fw-card-foot .muted{font-size:12px}
+
+/* Publicar (app.js, en el móvil y en el ordenador): la vista previa es el editor y las herramientas, en tres botones */
+.pb-src{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 10px;font:inherit;color:var(--text);cursor:pointer}
+.pb-src>div{flex:1;min-width:0}.pb-src b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pb-src small{color:var(--brand);font-size:12.5px;font-weight:600}
+.pb-src .pb-chev{color:var(--muted);font-size:20px;transition:transform .2s}.pb-src[aria-expanded="true"] .pb-chev{transform:rotate(90deg)}
+.pb-texts{padding:0;border:0;background:none;box-shadow:none}
+.pb-texts>h2,.pb-texts>.info-box{display:none}
+.pb-texts .nt-same-ck{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;font-size:13px;margin:0 0 4px}.pb-texts .nt-same-ck input{flex:none;width:18px;height:18px;margin:0}
+.pb-texts .nt-tab{flex:none;border:2px solid transparent;border-radius:999px;background:none;padding:2px;opacity:.75}
+.pb-texts .nt-tab.on{border-color:var(--brand);background:none;opacity:1}
+.pb-texts .nt:not(.pb-editing) .nt-pane{display:none}
+.pb-texts .nt.pb-editing .preview-card{display:none}
+.pb-texts .preview-card{position:static;padding:0;margin:0;border:0;background:none;box-shadow:none;max-height:none;overflow:visible}
+.pb-texts .preview-card>h2{display:none}
+.pb-texts .lip-text{cursor:text}
+.pb-pen{margin:6px 2px 0;font-size:12.5px;color:var(--brand);font-weight:600;cursor:pointer}
+.pb-editbar{display:none}.pb-editing .pb-editbar{display:flex;justify-content:flex-end;margin-top:8px}
+.pb-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.pb-tools button{display:grid;place-items:center;gap:2px;min-height:58px;padding:8px 4px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:inherit;font-size:12px;font-weight:600;color:var(--text);cursor:pointer;text-align:center}
+.pb-tools button.on{border-color:var(--brand);background:var(--brand-l);color:var(--brand)}
+.pb-tools i{font-style:normal;font-size:18px;line-height:1}
+.pb-texts .revise,.pb-texts .imggen{margin-bottom:12px}
+/* en el móvil, «Publicar» en una barra fija que abre una hoja */
+@media (max-width:640px){
+  .pub-m .pub-grid{display:block}
+  .pub-m-empty .preview-card{display:none}
+  .pub-m-has{padding-bottom:90px}
+  .pb-texts .nt-tabs{position:sticky;top:0;z-index:5;background:var(--bg);border:0;gap:6px;padding:8px 0;margin:0 0 6px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .pb-foot{position:fixed;left:0;right:0;bottom:0;z-index:61;display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 16px rgba(16,24,40,.06)}
+  .pb-foot .btn{height:44px}.pb-foot .btn-primary{flex:1;justify-content:center}.pb-foot .btn-secondary{width:48px;padding:0;justify-content:center;font-size:18px}
+  .pb-scrim{position:fixed;inset:0;background:rgba(10,15,30,.4);z-index:70;opacity:0;pointer-events:none;transition:opacity .2s}
+  .pb-scrim.open{opacity:1;pointer-events:auto}
+  .pb-sheet{position:fixed;left:0;right:0;bottom:0;z-index:71;background:var(--card);color:var(--text);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.25);max-height:88vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .pb-sheet.open{transform:none}
+  .pb-sheet-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px;font-size:16px}
+  .pb-x{border:0;background:none;font-size:18px;color:var(--muted);width:36px;height:36px;cursor:pointer}
+  .pb-sheet-b{overflow:auto;padding:4px 16px 16px}
+  .pb-sheet-b .netchecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pb-sheet-b .netcheck{padding:8px 10px;flex-wrap:wrap}
+  .pb-sheet-b .publish-bar{position:static;margin:4px 0 0;padding:12px 0 0;background:none;backdrop-filter:none;border-radius:0;flex-direction:column;align-items:stretch;gap:12px}
+  .pb-sheet-b .schedule-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pb-sheet-b .schedule-box label{width:100%;font-weight:600}
+  .pb-sheet-b .schedule-box input{flex:1;min-width:0}
+  .pb-sheet-b .publish-bar .btn-lg{width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.pb-sheet,.pb-scrim{transition:none}}
+@media (max-width:640px){.pb-sheet-b .switch small{display:none}.pb-sheet-b .switch{margin:12px 0 4px}}
+
+/* Publicar, antes de generar */
+.pub-m-empty .pb-how{list-style:none;counter-reset:pbh;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:var(--brand-l);display:grid;gap:6px}
+.pub-m-empty .pb-how li{counter-increment:pbh;display:flex;gap:9px;align-items:baseline;font-size:13.5px;color:var(--text)}
+.pub-m-empty .pb-how li::before{content:counter(pbh);flex:0 0 20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.pub-m-empty .pb-more{margin-top:4px;border-top:1px solid var(--line);padding-top:10px}
+.pub-m-empty .pb-more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--brand);padding:4px 0;list-style-position:inside}
+.pub-m-empty .pb-more[open] summary{margin-bottom:10px}
+.pub-m-empty .pub-main > .card:first-child h2{margin-bottom:12px}.pub-m-empty .pub-main > .card:first-child h2 .step{display:none}
+.pb-foot-gen{margin:0}
+/* Publicar en el ordenador: el editor a la izquierda y el panel «Publicar» a la derecha, fijo al bajar */
+@media (min-width:641px){
+  .pub-d .pub-grid{grid-template-columns:minmax(0,660px) 300px;justify-content:start}
+  /* antes de generar: el formulario a la izquierda, a todo el alto, y la vista previa del post a la derecha */
+  .pub-d.pub-m-empty .pub-grid{grid-template-columns:minmax(0,1fr) 440px;justify-content:stretch}
+  .pub-d.pub-m-empty .pub-main>.card:first-child{display:flex;flex-direction:column;min-height:calc(100vh - 190px);margin-bottom:0}
+  .pub-d.pub-m-empty .own-fields{display:flex;flex-direction:column;flex:1}
+  .pub-d.pub-m-empty .own-fields>.field:first-child{flex:1;display:flex;flex-direction:column}
+  .pub-d.pub-m-empty #own_text{flex:1;min-height:220px;resize:none}
+  .pub-d.pub-m-empty .actions-row{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);justify-content:flex-end}
+  .pub-d.pub-m-empty .pb-how{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+  .pub-d .pb-tools button{display:flex;justify-content:center;gap:8px;min-height:44px;font-size:13px}
+  .pub-d .pb-tools button:hover{border-color:var(--brand)}
+  .pb-panel{position:sticky;top:16px;margin:0}
+  .pb-panel>h2{margin:0 0 12px;font-size:17px}
+  .pb-panel .netchecks{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  .pb-panel .netcheck{padding:8px 10px;flex-wrap:wrap}
+  .pb-panel .switch{margin:10px 0 4px}.pb-panel .switch small{display:none}
+  .pb-panel .publish-bar{position:static;margin:12px 0 0;padding:12px 0 0;background:none;backdrop-filter:none;border-radius:0;flex-direction:column;align-items:stretch;gap:12px}
+  .pb-panel .schedule-box label{width:100%}.pb-panel .schedule-box input{flex:1;min-width:0}
+  .pb-panel .publish-bar .btn-lg{width:100%;justify-content:center}
+}
+@media (min-width:641px) and (max-width:1100px){.pub-d .pub-grid{grid-template-columns:minmax(0,1fr) 260px}.pub-d.pub-m-empty .pub-grid{grid-template-columns:minmax(0,1fr) 340px}}
+/* Publicar: «✨ Con IA | ✍️ Escribir yo» */
+.publish:not(.pub-own) [data-own],.publish.pub-own [data-ia]{display:none!important}
+.pub-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px;margin:0 0 14px;max-width:340px}
+.pub-mode button{height:36px;border:0;border-radius:9px;background:none;font:inherit;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+.pub-mode button.on{background:var(--card);color:var(--text);box-shadow:0 2px 6px rgba(11,31,68,.1)}
+.own-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:640px){.pub-mode{max-width:none}.own-two{grid-template-columns:minmax(0,1fr);gap:0}}
+body:has(form.pub-own) .ai-key-box{display:none} /* sin IA no hace falta la clave */
+
+html.fs-lock{overflow:hidden} /* hoja «Publicar» abierta en el móvil */
+.pub-m [hidden]{display:none!important} /* las cajas plegadas (pedir cambios, imagen) se ocultan aunque su clase les dé display */

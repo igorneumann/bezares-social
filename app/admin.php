@@ -416,10 +416,12 @@ class Admin
             'in1' => '', 'in2' => '', 'photo' => '', 'news_url' => '', 'title' => '', 'source' => '',
             'post_text' => '', 'fb_text' => '', 'ig_text' => '', 'same_text' => '', 'per_img' => '1', 'img_linkedin' => '', 'img_facebook' => '', 'img_instagram' => '', 'img_x' => '', 'tweet_text' => '', 'add_link' => '1', 'networks' => null, 'when' => '',
             'changes' => '', 'target' => 'both', 'link_es' => '', 'link_en' => '',
+            'mode' => '', 'own_text' => '', 'own_link' => '', 'own_photo' => '', // «Escribir yo»: el post propio, sin IA
         );
         $err = '';
         $generated = false;
         $revised = false;
+        $owned = false;
 
         // Después de publicar se conservan los textos (solo en la primera carga del resultado).
         if ($method !== 'POST' && isset($_SESSION['pub_form'])) {
@@ -441,6 +443,8 @@ class Admin
             $f['news_url'] = safe_url($f['news_url']);
             $f['link_es'] = safe_url($f['link_es']);
             $f['link_en'] = safe_url($f['link_en']);
+            $f['own_link'] = safe_url($f['own_link']);
+            $f['mode'] = $f['mode'] === 'own' ? 'own' : '';
             $f['title'] = clean_line($f['title'], 300);
             $f['add_link'] = self::post('add_link') ? '1' : '';
             $f['same_text'] = self::post('same_text') ? '1' : ''; // «Usar el mismo texto para LinkedIn, Facebook e Instagram»
@@ -483,6 +487,23 @@ class Admin
                         $f['tweet_text'] .= "\n\n" . ($es ? $f['link_es'] : ($f['link_en'] ?: $f['news_url']));
                     }
                     $generated = true;
+                } elseif ($action === 'own') { // «Escribir yo»: el texto propio pasa tal cual a todas las redes, sin IA
+                    if (trim($f['own_text']) === '') {
+                        throw new AppError('Escribe tu post.');
+                    }
+                    if ($f['own_photo'] !== '' && !is_url($f['own_photo'])) {
+                        throw new AppError('El enlace de la foto no es una URL válida (debe empezar por https://).');
+                    }
+                    $f['mode'] = 'own';
+                    $f['same_text'] = '1';
+                    $f['post_text'] = $f['own_text'];
+                    $f['fb_text'] = $f['ig_text'] = '';
+                    $f['tweet_text'] = $f['own_text'];
+                    $f['news_url'] = $f['own_link'];
+                    $f['photo'] = $f['own_photo'];
+                    $f['title'] = $f['source'] = $f['link_es'] = $f['link_en'] = '';
+                    $f['add_link'] = $f['own_link'] !== '' ? '1' : '';
+                    $owned = true;
                 } elseif ($action === 'revise') {
                     @set_time_limit(300);
                     if (trim($f['changes']) === '') {
@@ -545,11 +566,14 @@ class Admin
         if ($generated) {
             $body .= self::alert('Textos generados. Revísalos y edítalos antes de publicar.');
         }
+        if ($owned) {
+            $body .= self::alert('Tu post está en todas las redes. Revísalo en la vista previa y publícalo; si quieres, ChatGPT puede mejorarlo con «Pedir cambios».');
+        }
         if ($revised) {
             $body .= self::alert('Cambios aplicados por ChatGPT. Revísalos antes de publicar.');
         }
         if (!Settings::configured('openai')) {
-            $body .= '<div class="info-box">Para generar los textos falta la API key de ChatGPT. <a href="/configuracion?tab=openai">Configúrala aquí</a>.</div>';
+            $body .= '<div class="info-box ai-key-box">Para generar los textos falta la API key de ChatGPT. <a href="/configuracion?tab=openai">Configúrala aquí</a>.</div>';
         }
 
         $body .= '<form method="post" action="/" class="publish" data-busy-form>' . self::csrf_field()
@@ -559,7 +583,17 @@ class Admin
             . '<input type="hidden" name="title" value="' . self::h($f['title']) . '">'
             . '<input type="hidden" name="source" value="' . self::h($f['source']) . '">'
             . implode('', array_map(function ($n) use ($f) { return '<input type="hidden" name="img_' . $n . '" id="img_' . $n . '" value="' . self::h($f['img_' . $n]) . '">'; }, array('linkedin', 'facebook', 'instagram', 'x')))
+            . '<input type="hidden" name="mode" value="' . ($f['mode'] === 'own' ? 'own' : '') . '" data-mode-input>'
             . '<div class="pub-grid"><div class="pub-main"><div class="card"><h2><span class="step">1</span> Contenido</h2>'
+            . '<div class="pub-mode" role="tablist" aria-label="Cómo escribir el post"><button type="button" role="tab" data-mode="">✨ Con IA</button><button type="button" role="tab" data-mode="own">✍️ Escribir yo</button></div>'
+            . '<div class="own-fields" data-own><div class="field"><label for="own_text">Tu post</label>'
+            . '<textarea id="own_text" name="own_text" rows="7" placeholder="Escribe aquí lo que quieres publicar…">' . self::h($f['own_text']) . '</textarea>'
+            . '<small>Se publica tal cual en todas las redes. Después podrás cambiarlo en cada una o pedir a ChatGPT que lo mejore.</small></div>'
+            . '<div class="own-two"><div class="field"><label for="own_photo">Foto <span class="muted">(opcional)</span></label>'
+            . '<input id="own_photo" type="url" name="own_photo" placeholder="https://…/foto.jpg" value="' . self::h($f['own_photo']) . '"><small>Instagram necesita foto. También puedes crearla con IA en el paso siguiente.</small></div>'
+            . '<div class="field"><label for="own_link">Enlace <span class="muted">(opcional)</span></label>'
+            . '<input id="own_link" type="url" name="own_link" placeholder="https://…" value="' . self::h($f['own_link']) . '"></div></div></div>'
+            . '<div class="ia-fields" data-ia>'
             . '<div class="field"><label for="in1">Noticia o página web: enlace o texto</label>'
             . '<textarea id="in1" name="in1" rows="2" placeholder="https://bezares.com/noticias/…  o pega aquí el texto">' . self::h($f['in1']) . '</textarea>'
             . '<small>Sirve el enlace de cualquier página: una noticia de tu web, un artículo, un producto… Se lee su texto y su imagen. Si pegas texto, se usa tal cual.</small></div>'
@@ -569,7 +603,9 @@ class Admin
             . '<input id="photo" type="url" name="photo" placeholder="https://…/foto.jpg" value="' . self::h($f['photo']) . '">'
             . '<small>Si lo dejas vacío se usa la imagen destacada de la noticia. Instagram necesita foto obligatoriamente.</small>'
             . '</div>'
-            . '<div class="actions-row"><button class="btn btn-primary" name="action" value="generate" data-busy="Leyendo la noticia y generando los textos con ChatGPT…">✨ Generar textos</button></div>'
+            . '</div>'
+            . '<div class="actions-row"><button class="btn btn-primary" name="action" value="generate" data-ia data-busy="Leyendo la noticia y generando los textos con ChatGPT…">✨ Generar textos</button>'
+            . '<button class="btn btn-primary" name="action" value="own" data-own data-requires="own_text" data-requires-msg="Escribe tu post">Continuar →</button></div>'
             . '</div>';
 
         $hasTexts = $f['post_text'] !== '' || $f['tweet_text'] !== '' || $f['fb_text'] !== '' || $f['ig_text'] !== '';

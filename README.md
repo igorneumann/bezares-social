@@ -17,7 +17,9 @@ Panel web para compartir las noticias de Bezares en **LinkedIn, Facebook e Insta
   1. *Noticia*: pega el enlace de una entrada de WordPress (se lee su texto por la API REST de WordPress y su imagen destacada) o pega el texto directamente.
   2. *Información adicional* (opcional): el enlace de la noticia en el otro idioma, otro enlace u otro texto.
   3. *Enlace de la foto* (opcional): si se deja vacío se usa la imagen destacada de la noticia.
-  - A la derecha, una **vista previa con el aspecto de LinkedIn** que se actualiza mientras se edita el texto o la foto.
+  - **✨ Con IA | ✍️ Escribir yo**: la IA es opcional. Con «Escribir yo» se escribe el post (foto y enlace opcionales) y «Continuar →» lo pasa tal cual, sin ChatGPT, a revisar y publicar en todas las redes (el tweet, el mismo texto). Se recuerda la última elección y sin clave de ChatGPT se puede publicar igual.
+  - A la derecha, una **vista previa con el aspecto de LinkedIn** que se actualiza mientras se escribe (también el post propio, antes de continuar).
+  - Ya con textos, **la vista previa es el editor**: el contenido queda plegado en una línea, las redes en pestañas encima del post y, al hacer clic (tocar, en el móvil) en el texto, se edita ahí mismo. «Pedir cambios», «Imagen con IA» y «Enlace» van en tres botones debajo. En el ordenador, a la derecha, un panel **🚀 Publicar** fijo al bajar con las redes, el enlace, programar y «Publicar en N redes»; en el móvil, una barra fija abajo que abre esas opciones en una hoja.
   - **✨ Generar textos**: crea con ChatGPT el post (LinkedIn, Facebook e Instagram) y el tweet (X), que se copia a mano: el panel no publica en X porque su plan gratuito no da acceso a la API. Los textos se pueden editar antes de publicar.
   - El post se entrega siempre con una línea en blanco entre párrafos: se le pide a ChatGPT y además se corrige al recibirlo (separador y hashtags aparte, bloques largos divididos por frases). Lo que edites a mano no se modifica.
   - El separador entre idiomas es el que aparece entre guiones en el prompt del post (`--- Bezares s.a. ---`): si ChatGPT lo reduce a `---`, lo cambia o lo olvida, se restaura.

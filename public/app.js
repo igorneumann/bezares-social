@@ -175,8 +175,12 @@
     var id = { linkedin: 'post_text', facebook: 'fb_text', instagram: 'ig_text', x: 'tweet_text' }[net];
     var own = document.getElementById(id);
     if (net !== 'x' && net !== 'linkedin' && (!own || !own.value.trim() || (same && same.checked))) own = post;
+    if (writing()) return ownText.value; // antes de continuar con «Escribir yo»: el post que se está escribiendo
     return own ? own.value : '';
   };
+  // «✍️ Escribir yo» antes de continuar (aún no hay textos): la vista previa sigue a «Tu post» y a su foto
+  var ownText = document.getElementById('own_text'), ownPhoto = document.getElementById('own_photo'), pubForm = box.closest('form');
+  var writing = function () { return !!(ownText && pubForm && pubForm.classList.contains('pub-own') && !(post && post.value.trim())); };
   var photo = document.getElementById('photo');
   var link = document.querySelector('input[name="news_url"]');
   var addLink = document.querySelector('input[name="add_link"]');
@@ -217,7 +221,8 @@
     var text = source();
     var sameImg = document.getElementById('same-img'), own = document.getElementById('img_' + net);
     var img = !(sameImg && sameImg.checked) && own && own.value.trim() ? own.value.trim() : (photo ? photo.value.trim() : ''); // la de esa red, o la de siempre
-    var url = link ? link.value : '';
+    if (writing()) img = ownPhoto ? ownPhoto.value.trim() : '';
+    var url = writing() ? '' : (link ? link.value : '');
     // En Instagram no hay enlaces; el tweet se copia tal cual (ya lleva el suyo)
     var withLink = addLink && addLink.checked && url && net !== 'instagram' && net !== 'x';
     var hasImg = /^https:\/\/\S+$/i.test(img) || img.indexOf(location.origin + '/generadas/') === 0; // las generadas aquí, también en una copia local sin https
@@ -269,6 +274,8 @@
   });
   if (same) same.addEventListener('change', update);
   if (photo) photo.addEventListener('input', update);
+  [ownText, ownPhoto].forEach(function (n) { if (n) n.addEventListener('input', update); });
+  document.addEventListener('bzspubmode', update);
   if (addLink) addLink.addEventListener('change', update);
   update();
 })();
@@ -543,4 +550,187 @@ document.addEventListener('click', function (e) {
     });
     t.classList.add('m-cmp');
   });
+})();
+
+/* Publicar: «✨ Con IA | ✍️ Escribir yo». Con «Escribir yo», el post propio pasa tal cual al paso de revisar y publicar,
+   sin IA. Se recuerda la última elección. */
+(function () {
+  'use strict';
+  var form = document.querySelector('form.publish');
+  var inp = form && form.querySelector('[data-mode-input]'), tabs = form ? form.querySelectorAll('.pub-mode [data-mode]') : [];
+  if (!inp || !tabs.length) return;
+  var set = function (m) {
+    inp.value = m;
+    form.classList.toggle('pub-own', m === 'own');
+    Array.prototype.forEach.call(tabs, function (b) {
+      var on = b.getAttribute('data-mode') === m;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.dispatchEvent(new CustomEvent('bzspubmode', { detail: m }));
+  };
+  var m = inp.value;
+  if (!m) { try { m = localStorage.getItem('pub-mode') || ''; } catch (e) {} }
+  set(m === 'own' ? 'own' : '');
+  Array.prototype.forEach.call(tabs, function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-mode');
+      set(v);
+      try { localStorage.setItem('pub-mode', v); } catch (e) {}
+      var f = document.getElementById(v === 'own' ? 'own_text' : 'in1');
+      if (f) f.focus();
+    });
+  });
+})();
+
+/* Publicar en el móvil: la vista previa es el editor. Arriba, las redes; debajo, el post tal como saldrá (se toca el
+   texto para cambiarlo); imagen, cambios con IA y enlace en tres botones; y «Publicar» siempre a mano en una barra fija,
+   que abre una hoja con las redes, programar y publicar ahora. Antes de generar, solo se ve el contenido.
+   En el ordenador, lo mismo, pero la hoja «Publicar» es un panel fijo a la derecha (redes, enlace, cuándo y el botón). */
+(function () {
+  'use strict';
+  var form = document.querySelector('form.publish');
+  if (!form) return;
+  var mob = window.matchMedia('(max-width:640px)').matches;
+  var main = form.querySelector('.pub-main'), cards = main ? main.querySelectorAll(':scope > .card') : [];
+  var content = cards[0], texts = cards[1], nt = form.querySelector('[data-net-tabs]'), prev = form.querySelector('.preview-card');
+  if (!content || !texts || !nt || !prev) return;
+  form.classList.add('pub-m', mob ? 'pub-mob' : 'pub-d');
+  if (texts.classList.contains('card-dim')) { // antes de generar: solo el contenido y «Generar» siempre a mano abajo
+    form.classList.add('pub-m-empty');
+    texts.hidden = true;
+    var how = document.createElement('ol'); how.className = 'pb-how';
+    ['Pega el enlace de una noticia o un texto', 'La IA escribe el post para cada red', 'Lo revisas en la vista previa y publicas'].forEach(function (x) { var li = document.createElement('li'); li.textContent = x; how.appendChild(li); });
+    how.setAttribute('data-ia', '');
+    var iaf = content.querySelector('.ia-fields') || content;
+    iaf.insertBefore(how, iaf.firstChild);
+    var extra = ['#in2', '#photo'].map(function (s) { var n = content.querySelector(s); return n ? n.closest('.field') : null; }).filter(Boolean);
+    if (extra.length) {
+      var det = document.createElement('details'); det.className = 'pb-more';
+      var sum = document.createElement('summary'); sum.textContent = 'Más opciones (opcional)'; det.appendChild(sum);
+      extra[0].parentNode.insertBefore(det, extra[0]);
+      extra.forEach(function (f) { det.appendChild(f); });
+    }
+    var row = content.querySelector('.actions-row');
+    if (row && mob) { row.className = 'pb-foot pb-foot-gen'; form.appendChild(row); form.classList.add('pub-m-has'); }
+    return;
+  }
+  form.classList.add('pub-m-has');
+  texts.classList.add('pb-texts');
+  var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  var btn = function (cls, icon, label) { var b = el('button', cls); b.type = 'button'; if (icon) b.appendChild(el('i', null, icon)); b.appendChild(el('span', null, label)); return b; };
+
+  // el contenido, plegado en una línea (se abre para cambiarlo y volver a generar)
+  var val = function (sel) { var n = form.querySelector(sel); return n ? n.value.trim() : ''; };
+  var src = el('button', 'pb-src'); src.type = 'button'; src.setAttribute('aria-expanded', 'false');
+  var sd = el('div'); sd.appendChild(el('b', null, val('input[name="title"]') || val('input[name="news_url"]') || val('#in1').slice(0, 80) || val('#own_text').slice(0, 80) || 'Contenido'));
+  sd.appendChild(el('small', null, 'Cambiar el contenido'));
+  src.appendChild(el('span', null, '📰')); src.appendChild(sd); src.appendChild(el('span', 'pb-chev', '›'));
+  main.insertBefore(src, content);
+  content.hidden = true;
+  src.addEventListener('click', function () { content.hidden = !content.hidden; src.setAttribute('aria-expanded', content.hidden ? 'false' : 'true'); });
+
+  // el post debajo de las redes; al tocar el texto se edita ahí mismo
+  var tabs = nt.querySelector('.nt-tabs');
+  tabs.parentNode.insertBefore(prev, tabs.nextSibling);
+  var pen = el('p', 'pb-pen', mob ? '✎ Toca el texto para cambiarlo' : '✎ Haz clic en el texto para cambiarlo');
+  prev.appendChild(pen);
+  var done = btn('btn btn-primary btn-sm', '', '✓ Listo');
+  var bar = el('div', 'pb-editbar'); bar.appendChild(done); nt.appendChild(bar);
+  var edit = function (on) {
+    nt.classList.toggle('pb-editing', on);
+    if (on) { var a = nt.querySelector('.nt-pane:not([hidden]) textarea'); if (a) a.focus(); }
+    else prev.scrollIntoView({ block: 'nearest' });
+  };
+  var lt = document.getElementById('lip-text');
+  if (lt) lt.addEventListener('click', function () { edit(true); });
+  pen.addEventListener('click', function () { edit(true); });
+  done.addEventListener('click', function () { edit(false); });
+  document.addEventListener('bzsnettab', function () { if (nt.classList.contains('pb-editing')) edit(true); });
+
+  // herramientas: pedir cambios, imagen con IA y enlace
+  var revise = form.querySelector('.revise:not(.imggen)'), img = form.querySelector('.imggen'), link = form.querySelector('input[name="add_link"]');
+  var tools = el('div', 'pb-tools');
+  var after = prev;
+  var tool = function (icon, label, box) {
+    var b = btn('', icon, label);
+    tools.appendChild(b);
+    if (box) {
+      box.hidden = !(box.querySelector('textarea') && box.querySelector('textarea').value.trim());
+      b.classList.toggle('on', !box.hidden);
+      b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+      b.addEventListener('click', function () {
+        box.hidden = !box.hidden;
+        b.classList.toggle('on', !box.hidden);
+        b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+        if (!box.hidden) { var f = box.querySelector('textarea'); if (f) f.focus(); else box.scrollIntoView({ block: 'nearest' }); }
+      });
+    }
+    return b;
+  };
+  nt.parentNode.insertBefore(tools, nt.nextSibling);
+  if (revise) { tool('✨', 'Pedir cambios', revise); tools.parentNode.insertBefore(revise, tools.nextSibling); }
+  if (img) {
+    var ib = tool('🖼', 'Imagen con IA', img);
+    tools.parentNode.insertBefore(img, tools.nextSibling);
+    var media = document.getElementById('lip-media');
+    if (media) media.addEventListener('click', function () { if (img.hidden) ib.click(); });
+  }
+  if (link) {
+    var lb = tool('🔗', '', null), ls = lb.querySelector('span');
+    var sync = function () { ls.textContent = link.checked ? 'Enlace: sí' : 'Enlace: no'; lb.classList.toggle('on', link.checked); lb.setAttribute('aria-pressed', link.checked ? 'true' : 'false'); };
+    lb.addEventListener('click', function () { link.checked = !link.checked; link.dispatchEvent(new Event('change', { bubbles: true })); sync(); });
+    link.addEventListener('change', sync);
+    sync();
+  }
+
+  var nets = texts.querySelector('.netchecks'), lab = nets ? nets.previousElementSibling : null, sw = link ? link.closest('.switch') : null, pbar = texts.querySelector('.publish-bar');
+  var label = function () {
+    var n = nets ? nets.querySelectorAll('input:checked').length : 0;
+    return !n ? '🚀 Publicar' : (n === 1 ? '🚀 Publicar en 1 red' : '🚀 Publicar en {n} redes'.replace('{n}', n));
+  };
+
+  if (!mob) { // en el ordenador: panel «Publicar» a la derecha, fijo al bajar
+    var grid = form.querySelector('.pub-grid'), panel = el('aside', 'card pb-panel');
+    panel.appendChild(el('h2', null, '🚀 Publicar'));
+    [lab, nets, sw, pbar].forEach(function (n) { if (n) panel.appendChild(n); });
+    if (sw) { var swb = sw.querySelector('b'); if (swb) swb.textContent = 'Enlace a la noticia'; }
+    grid.appendChild(panel);
+    var now = pbar ? pbar.querySelector('button[value="publish"]') : null;
+    if (now) {
+      var sync2 = function () { now.textContent = label(); };
+      if (nets) nets.addEventListener('change', sync2);
+      sync2();
+    }
+    return;
+  }
+
+  // hoja «Publicar»: redes, enlace, programar y publicar ahora
+  var scrim = el('div', 'pb-scrim'), sheet = el('div', 'pb-sheet');
+  sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Publicar');
+  var head = el('div', 'pb-sheet-h'); head.appendChild(el('b', null, 'Publicar'));
+  var x = el('button', 'pb-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); head.appendChild(x);
+  var body = el('div', 'pb-sheet-b');
+  sheet.appendChild(head); sheet.appendChild(body);
+  [lab, nets, sw, pbar].forEach(function (n) { if (n) body.appendChild(n); });
+  form.appendChild(scrim); form.appendChild(sheet);
+  var open = function (focusWhen) {
+    scrim.classList.add('open'); sheet.classList.add('open'); document.documentElement.classList.add('fs-lock');
+    var w = document.getElementById('when');
+    if (focusWhen && w) setTimeout(function () { w.focus(); }, 260);
+  };
+  var close = function () { scrim.classList.remove('open'); sheet.classList.remove('open'); document.documentElement.classList.remove('fs-lock'); };
+  scrim.addEventListener('click', close); x.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('open')) close(); });
+
+  // barra fija de abajo
+  var foot = el('div', 'pb-foot');
+  var cal = el('button', 'btn btn-secondary', '📅'); cal.type = 'button'; cal.setAttribute('aria-label', 'Programar');
+  var go = el('button', 'btn btn-primary'); go.type = 'button';
+  foot.appendChild(cal); foot.appendChild(go); form.appendChild(foot);
+  var count = function () { go.textContent = label(); };
+  if (nets) nets.addEventListener('change', count);
+  count();
+  go.addEventListener('click', function () { open(false); });
+  cal.addEventListener('click', function () { open(true); });
 })();
